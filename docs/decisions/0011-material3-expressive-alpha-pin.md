@@ -11,15 +11,14 @@ Executing it exposed the reality: in **material3 1.4.0 (the current stable, mapp
 
 ## Rationale
 - The design signature (iPhone-grade, interruptible expressive springs) is a **locked, co-equal north star** — not negotiable down to a hand-rolled approximation.
-- alpha22 is contemporaneous with our stable BOM (both June 2026) and resolves cleanly against compose-ui 1.11.3 — verified: `:app` + `:core:designsystem` both `BUILD SUCCESSFUL`.
-- Only **one** artifact goes to alpha; the rest of Compose stays stable, bounding the risk.
+- **Blast radius (corrected at execution):** material3 1.5.0-alpha22 *transitively requires* **compose-ui 1.12.0-alpha03**, which is higher than the BOM's stable 1.11.3 — so Gradle resolves the **whole Compose UI stack (ui, foundation, animation) to 1.12.0-alpha03**, not just material3. You cannot take the alpha Expressive API without an alpha-compatible Compose. Verified building: `:app` + `:core:designsystem` `BUILD SUCCESSFUL` on `ui 1.12.0-alpha03` + `material3 1.5.0-alpha22`. (An earlier draft of this ADR wrongly claimed only material3 would go alpha; reality is the full Compose UI stack rides the alpha channel until material3 Expressive ships stable.)
 - The alternative (hand-defining spring tokens to mimic Expressive on stable material3) duplicates a first-party system Google is actively shipping, and would drift from it — more code, less correct, against ponytail + "no obsolete/DIY-what-the-platform-does."
 
 ## Rejected alternatives
 - **Stay on material3 1.4.0 stable, hand-roll `DryftMotion` spring specs** — reproduces internal Google tokens by hand, diverges over time, and still isn't "MotionScheme.expressive()". Rejected: the spec locks the real API; springs are interruptible regardless, but the token source should be first-party.
-- **Bump the whole Compose stack to alpha** to match — unnecessary; only material3 needs the newer line, and 1.11.3 stable UI is compatible. Rejected as gratuitous instability.
+- **Force compose-ui back to stable 1.11.3 while keeping material3 alpha22** — unsupported: alpha material3 compiles against alpha compose APIs; downgrading UI would break it. Accepting the transitive alpha Compose is the coherent choice.
 
 ## Consequences
-- We track the material3 1.5.0-alpha line until Expressive stabilises (expected material3 1.5.0 stable). Revisit the pin at each phase; drop it once a stable material3 exposes the Expressive API, then fold back into BOM management.
-- alpha API surface may shift between alphas — motion code centralises spring access (Task C3 `Motion.kt`) so any rename touches one file.
-- Does not affect ADR-0006 (stack) or ADR-0007 (visual direction); this is a version-sourcing decision for a locked API.
+- We track the material3 1.5.0-alpha line **and the transitively-pulled compose-ui 1.12.0-alpha line** until Expressive stabilises (expected material3 1.5.0 stable). Revisit the pins at each phase; once a stable material3 exposes the Expressive API, drop the pin and fold back to BOM-managed stable Compose.
+- alpha API surface may shift between alphas — motion code centralises spring access (`motion/Motion.kt` `DryftMotion`) so a rename touches one file. This session already hit one such rename (`preferredFrameRate`, not `requestedFrameRate`).
+- Does not affect ADR-0006 (stack) or ADR-0007 (visual direction); this is a version-sourcing decision for a locked API. Whole-stack alpha risk is the accepted cost of the locked Expressive motion signature in a pre-launch build.
