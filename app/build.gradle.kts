@@ -3,6 +3,9 @@ plugins {
     alias(libs.plugins.compose.compiler)
     alias(libs.plugins.ksp)
     alias(libs.plugins.hilt)
+    // NOTE: androidx.baselineprofile Gradle plugin (1.4.1) rejects AGP 9.2 ("not a supported android
+    // module"). Dropped until it supports AGP 9. Macrobenchmarks still run via the :baselineprofile
+    // com.android.test module; profileinstaller consumes app/src/main/baseline-prof.txt when present.
 }
 
 android {
@@ -20,6 +23,15 @@ android {
         release {
             isMinifyEnabled = false
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+            // Signed with the debug key (no release keystore yet) so benchmark builds install & run.
+            signingConfig = signingConfigs.getByName("debug")
+        }
+        // Non-debuggable, release-like build the Macrobenchmark module runs against (representative perf).
+        create("benchmark") {
+            initWith(getByName("release"))
+            signingConfig = signingConfigs.getByName("debug")
+            matchingFallbacks += listOf("release")
+            isDebuggable = false
         }
     }
     compileOptions {
@@ -39,6 +51,11 @@ android {
 
 kotlin {
     jvmToolchain(17)
+}
+
+composeCompiler {
+    // Strong skipping is on by default; this marks our cross-module immutable value types stable.
+    stabilityConfigurationFiles.add(rootProject.layout.projectDirectory.file("compose_stability.conf"))
 }
 
 dependencies {
