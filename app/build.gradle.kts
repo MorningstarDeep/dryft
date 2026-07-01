@@ -3,9 +3,12 @@ plugins {
     alias(libs.plugins.compose.compiler)
     alias(libs.plugins.ksp)
     alias(libs.plugins.hilt)
-    // NOTE: androidx.baselineprofile Gradle plugin (1.4.1) rejects AGP 9.2 ("not a supported android
-    // module"). Dropped until it supports AGP 9. Macrobenchmarks still run via the :baselineprofile
-    // com.android.test module; profileinstaller consumes app/src/main/baseline-prof.txt when present.
+    // NOTE: androidx.baselineprofile Gradle plugin 1.4.1 rejects AGP 9.2 ("not a supported android
+    // module"). FIX (verified via release notes): bump `benchmark` 1.4.1 -> 1.5.0-alpha06, which adds
+    // AGP/R8 9.1+ support, then re-add `alias(libs.plugins.baselineprofile)` here +
+    // `baselineProfile(project(":baselineprofile"))` in dependencies for automated profile gen/merge.
+    // Until then, macrobenchmarks still run via the :baselineprofile com.android.test module;
+    // profileinstaller consumes app/src/main/baseline-prof.txt when present.
 }
 
 android {
