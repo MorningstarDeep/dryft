@@ -47,6 +47,10 @@ import com.dryft.core.designsystem.glass.rememberGlassState
 @OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
 fun DryftApp() {
+    // Signal "fully drawn" so Macrobenchmark's startActivityAndWait returns promptly (and real startup
+    // metrics are accurate) — the ambient glow keeps frames flowing, so idle-wait alone can stall.
+    androidx.activity.compose.ReportDrawn()
+
     val nav = rememberNavController()
     val prefs = remember { ShellPrefs() }
     val hazeState = rememberGlassState()

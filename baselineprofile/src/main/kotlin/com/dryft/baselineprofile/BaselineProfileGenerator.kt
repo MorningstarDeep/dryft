@@ -19,6 +19,10 @@ class BaselineProfileGenerator {
     @Test
     fun generate() = rule.collect(
         packageName = TARGET_PACKAGE,
+        // Default maxIterations=15 is far too slow on this device; 3 stable iterations suffice for a
+        // cold-start profile. (App signals ReportDrawn so startActivityAndWait returns promptly.)
+        maxIterations = 3,
+        stableIterations = 2,
         includeInStartupProfile = true,
     ) {
         // Cold-start CUJ: the highest-value profile (startup) and robust — no fragile UiAutomator taps
