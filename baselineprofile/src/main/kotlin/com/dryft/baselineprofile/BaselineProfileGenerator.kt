@@ -21,8 +21,9 @@ class BaselineProfileGenerator {
         packageName = TARGET_PACKAGE,
         includeInStartupProfile = true,
     ) {
+        // Cold-start CUJ: the highest-value profile (startup) and robust — no fragile UiAutomator taps
+        // that can stall on-device. Tab-switch coverage can be added once the tabs have real content.
         pressHome()
         startActivityAndWait()
-        exerciseShell()
     }
 }
