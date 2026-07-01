@@ -23,7 +23,7 @@ v1: Native **Kotlin + Jetpack Compose**, Clean Architecture + feature modules, H
 3. **Before any code:** research the best project/memory setup first (done — this file + ADRs).
 4. **Never assume — confirm.** Help the user decide (recommendation + rationale), even when showing options.
 5. **Consistency:** no contradictions, no duplicate specs, never forget locked decisions. When a decision changes, **supersede** its ADR (don't silently edit).
-6. **Official-docs-first (iron rule):** before writing ANY code for something — a library, API, config, or fix — check its **official / latest documentation first**. Never code it from memory or assumption. Same when hitting an error. Never use outdated, obsolete, or deprecated practices, versions, dependencies, or code.
+6. **Official-docs-first (iron rule):** before writing ANY code for something — a library, API, config, or fix — check its **official / latest documentation first**. Never code it from memory or assumption. Same when hitting an error. Never use outdated, obsolete, or deprecated practices, versions, dependencies, or code. **Improvise on spikes & surprises (iron rule):** whenever a plan's open spike resolves differently than predicted, or docs/reality/an error diverge from what was expected, **adapt on the spot** — resolve it against current reality and record the deviation (a new/superseding ADR or a code note per rule 5) — never force a stale prediction, and never stall waiting when a sound, research-backed path forward exists.
 7. **Communicate simply:** answers and explanations in plain, precise language — no needless jargon, no overcomplication.
 
 ## Discarded for good (do not revive)
