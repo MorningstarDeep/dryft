@@ -36,6 +36,10 @@ dependencies {
     implementation(libs.core.ktx)
     implementation(libs.coroutines.android)
 
+    // ui-graphics only (no Compose UI/compiler): AppInfoResolver caches app icons as ImageBitmap.
+    implementation(platform(libs.compose.bom))
+    implementation(libs.compose.ui.graphics)
+
     implementation(libs.room.runtime)
     implementation(libs.room.ktx)
     ksp(libs.room.compiler)

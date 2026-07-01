@@ -13,6 +13,9 @@ import com.dryft.core.data.repo.LedgerStore
 import com.dryft.core.data.repo.RoomLedgerStore
 import com.dryft.core.data.settings.SettingsDataStore
 import com.dryft.core.data.usage.AndroidUsageEventSource
+import com.dryft.core.data.usage.AppInfoResolver
+import com.dryft.core.data.usage.CachingAppInfoResolver
+import com.dryft.core.data.usage.loadAppInfoFromPackageManager
 import com.dryft.core.domain.repo.LedgerRepository
 import com.dryft.core.domain.repo.SettingsRepository
 import com.dryft.core.domain.repo.UsageEventSource
@@ -42,6 +45,12 @@ object DataProvidesModule {
 
     @Provides
     fun clock(): Clock = Clock { System.currentTimeMillis() }
+
+    @Provides @Singleton
+    fun appInfoResolver(@ApplicationContext ctx: Context): AppInfoResolver {
+        val pm = ctx.packageManager
+        return CachingAppInfoResolver(loader = { pkg -> loadAppInfoFromPackageManager(pm, pkg) })
+    }
 }
 
 @Module
