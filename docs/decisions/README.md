@@ -30,5 +30,6 @@ Status: Accepted (YYYY-MM-DD)
 - [0008](0008-merchants-neutral-trend.md) — Merchants: neutral trend + time-series graphs (green=good solved)
 - [0009](0009-tracking-engine.md) — Tracking engine: WorkManager-first + in-app live loop (no persistent service in v1)
 - [0010](0010-build-phase-decomposition.md) — v1 build-phase decomposition (UI Foundation before screens; seal with identity) + build-as-needed planning
+- [0011](0011-material3-expressive-alpha-pin.md) — Pin material3 to 1.5.0-alpha for the public Expressive motion API (MotionScheme.expressive() is internal in 1.4.0)
 
 **Candidate future ADRs** (rationale currently in the specs): targeted glassmorphism; opt-in anonymous community / hybrid privacy; onboarding flow; dry-wit voice.

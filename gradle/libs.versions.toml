@@ -9,6 +9,9 @@ work = "2.11.2"
 datastore = "1.2.1"
 coroutines = "1.11.0"
 composeBom = "2026.06.00"
+# material3 pinned ahead of the BOM (1.4.0): MotionScheme/MaterialExpressiveTheme are internal in 1.4.0,
+# public only from 1.5.0-alpha15/18. design-spec §11 LOCKS MotionScheme.expressive(). See ADR-0011.
+material3 = "1.5.0-alpha22"
 navigation = "2.9.8"
 haze = "1.7.2"
 benchmark = "1.4.1"
@@ -42,7 +45,7 @@ lifecycle-runtime-compose = { module = "androidx.lifecycle:lifecycle-runtime-com
 activity-compose = { module = "androidx.activity:activity-compose", version.ref = "activityCompose" }
 compose-bom = { group = "androidx.compose", name = "compose-bom", version.ref = "composeBom" }
 compose-ui = { group = "androidx.compose.ui", name = "ui" }
-compose-material3 = { group = "androidx.compose.material3", name = "material3" }
+compose-material3 = { group = "androidx.compose.material3", name = "material3", version.ref = "material3" }
 compose-ui-tooling = { group = "androidx.compose.ui", name = "ui-tooling" }
 compose-ui-tooling-preview = { group = "androidx.compose.ui", name = "ui-tooling-preview" }
 compose-animation = { group = "androidx.compose.animation", name = "animation" }
