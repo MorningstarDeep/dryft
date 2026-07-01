@@ -1,0 +1,142 @@
+{
+  "formatVersion": 1,
+  "database": {
+    "version": 1,
+    "identityHash": "b6390ef471abe273c3a291895824e7a7",
+    "entities": [
+      {
+        "tableName": "day_bucket",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`dayStartMs` INTEGER NOT NULL, `kind` TEXT NOT NULL, `appKey` TEXT NOT NULL, `seconds` INTEGER NOT NULL, PRIMARY KEY(`dayStartMs`, `kind`, `appKey`))",
+        "fields": [
+          {
+            "fieldPath": "dayStartMs",
+            "columnName": "dayStartMs",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "kind",
+            "columnName": "kind",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "appKey",
+            "columnName": "appKey",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "seconds",
+            "columnName": "seconds",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "dayStartMs",
+            "kind",
+            "appKey"
+          ]
+        }
+      },
+      {
+        "tableName": "merchant_daily",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`dayStartMs` INTEGER NOT NULL, `pkg` TEXT NOT NULL, `foregroundSeconds` INTEGER NOT NULL, `sessionCount` INTEGER NOT NULL, `longestSessionSec` INTEGER NOT NULL, `quickCheckCount` INTEGER NOT NULL, PRIMARY KEY(`dayStartMs`, `pkg`))",
+        "fields": [
+          {
+            "fieldPath": "dayStartMs",
+            "columnName": "dayStartMs",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "pkg",
+            "columnName": "pkg",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "foregroundSeconds",
+            "columnName": "foregroundSeconds",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "sessionCount",
+            "columnName": "sessionCount",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "longestSessionSec",
+            "columnName": "longestSessionSec",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "quickCheckCount",
+            "columnName": "quickCheckCount",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "dayStartMs",
+            "pkg"
+          ]
+        }
+      },
+      {
+        "tableName": "day_summary",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`dayStartMs` INTEGER NOT NULL, `elapsedSeconds` INTEGER NOT NULL, `pickups` INTEGER NOT NULL, `quickChecks` INTEGER NOT NULL, `lastRefreshMs` INTEGER NOT NULL, PRIMARY KEY(`dayStartMs`))",
+        "fields": [
+          {
+            "fieldPath": "dayStartMs",
+            "columnName": "dayStartMs",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "elapsedSeconds",
+            "columnName": "elapsedSeconds",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "pickups",
+            "columnName": "pickups",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "quickChecks",
+            "columnName": "quickChecks",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "lastRefreshMs",
+            "columnName": "lastRefreshMs",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "dayStartMs"
+          ]
+        }
+      }
+    ],
+    "setupQueries": [
+      "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, 'b6390ef471abe273c3a291895824e7a7')"
+    ]
+  }
+}

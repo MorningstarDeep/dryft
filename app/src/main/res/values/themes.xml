@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- P1 is a debug-only host; Compose draws the UI. Real Dryft theme lands in P2 (ADR-0007). -->
+    <style name="Theme.Dryft" parent="android:Theme.Material.NoActionBar" />
+</resources>
