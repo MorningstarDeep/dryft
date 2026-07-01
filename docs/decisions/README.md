@@ -29,5 +29,6 @@ Status: Accepted (YYYY-MM-DD)
 - [0007](0007-visual-direction.md) — Visual direction: dark money-terminal + circadian value-glow (hourglass rejected)
 - [0008](0008-merchants-neutral-trend.md) — Merchants: neutral trend + time-series graphs (green=good solved)
 - [0009](0009-tracking-engine.md) — Tracking engine: WorkManager-first + in-app live loop (no persistent service in v1)
+- [0010](0010-build-phase-decomposition.md) — v1 build-phase decomposition (UI Foundation before screens; seal with identity) + build-as-needed planning
 
 **Candidate future ADRs** (rationale currently in the specs): targeted glassmorphism; opt-in anonymous community / hybrid privacy; onboarding flow; dry-wit voice.

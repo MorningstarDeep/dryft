@@ -39,12 +39,16 @@ That's it. **The project itself (Gradle files, modules, dependencies, manifest) 
 
 ## v1 phases (build in this order)
 
-- **P1 — Foundation + Tracking Engine** — the core that tracks where time goes. *(plan done: `docs/plans/2026-06-30-p1-foundation-tracking-engine.md`)*
-- **P2 — Today screen** — the live home that seals into the nightly statement.
-- **P3 — Merchants screen** — where your time goes, app by app (+ categories).
-- **P4 — Story screen + wraps + identity** — weekly/monthly/yearly wraps, Financial Obituary, Spender/Day Types.
-- **P5 — Widgets + onboarding + notifications + shareable cards.**
-- **P6 — Community (opt-in) + backend + Free/Pro.**
+Re-sliced at the real joints (ADR-0010): the UI foundation is pulled in front of the screens, and the day→night seal sits with the identity it needs — so no phase is secretly overloaded and nothing is deferred for its own sake.
+
+- **P1 — Foundation + Tracking Engine** — the headless core that tracks where time goes. *(plan: `docs/plans/2026-06-30-p1-foundation-tracking-engine.md`; built + committed)*
+- **P2 — UI Foundation** — the design system everything sits on: color/type/spacing tokens, the circadian accent + value-glow engine (static-accent option), targeted glass + reduce-transparency fallback, motion primitives (odometer/post/stamp), the 3-tab app shell (Today/Merchants/Story + avatar) with empty scaffolds, and the app label+icon resolver.
+- **P3 — Today (live day side)** — the live home: hero balance, drain bar, living ledger, at-a-glance footer. Pure composition on P2.
+- **P4 — Merchants + Categories** — where your time goes, app by app: category system, holdings list, brand-hue glass cards, neutral trend + detail sheet.
+- **P5 — Identity + Nightly Statement + the Seal** — Spender/Day Types + App of the Day, the nightly statement, and the day→night seal on Today (its content now exists). Completes the daily loop.
+- **P6 — Story: Wraps + Insights + Shareable cards** — Weekly/Monthly/Yearly wraps + Financial Obituary, insights, heatmap archive, Story hub, and the shareable-card export pipeline.
+- **P7 — Widgets + onboarding + notifications.**
+- **P8 — Community (opt-in) + backend + Free/Pro.**
 - Then: **polish → Play Store launch.**
 
 (Live status of which phase is done / in progress / next lives in memory's "Current stage.")
@@ -58,7 +62,8 @@ That's it. **The project itself (Gradle files, modules, dependencies, manifest) 
 ## When to plan vs build
 
 - **Plan each phase just before you build it — not all upfront.** Earlier phases teach you things; plan with that knowledge.
-- P1 is planned. Plan P2 only when you're ready to build P2.
+- **Phase boundaries are provisional; build as you need things (ADR-0010).** At the start of each phase, re-check the map against what's actually needed and actually built. If a phase turns out to need something not yet built, **restructure the phases** to build it now — never pre-decide everything and then keep deferring. Build a thing when a phase needs it, where it belongs.
+- P1 is built. Plan the next phase only when you're ready to build it.
 
 ## What to type to start each step
 

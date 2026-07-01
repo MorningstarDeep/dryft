@@ -13,6 +13,7 @@ Companion to `product-spec.md` (the product/logic single-source). This is the **
 4. **Minimalism is functional.** Daily screens reduce cognitive load; no chart-clutter on the home screen.
 5. **Data as identity.** Reveals/wraps frame stats as "who you are," story-format, few highlights, built for screenshots. *(Spotify Wrapped.)*
 6. **Progressive disclosure.** One choice at a time; drill down on demand. *(Robinhood/Groww.)*
+7. **North star — installed for the feel, and it never drops a frame.** Dryft aims for a pinnacle where people would keep the app for its *aesthetic, motion, and philosophy* even apart from tracking — **and** god-speed: heavy beauty that holds **120fps / P99 < 8ms**. The bar: **make an Android phone feel like the latest iPhone** — instant, zero-lag, buttery. Design quality and performance are **co-equal, non-negotiable** (see §11). "Fast and best," never one at the other's expense.
 
 ---
 
@@ -70,6 +71,8 @@ Adopt frosted glass as a **hybrid accent** (the dominant 2026 pattern: flat-dark
 - Honor OS **Reduce Transparency** → solidify to opaque; ship an in-app **transparency/intensity control** (the concession Apple made after the Liquid-Glass backlash).
 - Dark theme makes it pop and saves battery.
 
+**Implementation — LOCKED:** the [**Haze**](https://chrisbanes.me/posts/haze-1.0/) library (chrisbanes/haze). It wraps native `RenderEffect` on API 31+ (same hardware path, no perf penalty), **auto-falls back to a translucent scrim** below 31 / under reduce-transparency / low battery — covering our fallbacks for free — and correctly blurs the *backdrop over scrolling content* (nav bar over the ledger; cards/sheets over content), the case hand-rolled `RenderEffect` handles poorly. Chosen over rolling our own backdrop capture (research-decided). One well-maintained dependency; the reusable `GlassSurface` in `core:designsystem` is built on it.
+
 ## 6. Merchants screen ("your holdings") — LOCKED
 
 The analytical "where it goes" surface. Glass cards over the value-glow.
@@ -125,6 +128,12 @@ Direction set; details (exact wrap card sequence, heatmap metric/coloring, commu
 ### Spacing
 - **8pt grid** (values multiples of 4/8); 16px screen margins; 16px card gutters (24px when cards are info-dense).
 
+### Iconography — LOCKED
+- **Base set: Material Symbols Rounded, variable.** Native, comprehensive, and its **FILL / weight / grade / optical-size axes are animatable** — a tab select is an outlined→filled **spring morph**, and icons tint with the live circadian accent. Distinctive (Expressive micro-interaction you can't get from a static SVG set) without hand-drawing an icon set. (Phosphor / Hugeicons were the fintech-favored alternatives; Material Symbols wins here for the animatable axes + native fit.)
+- **The Rift glyph** stays a **custom vector** (the identity pass, §13).
+- **Rive** (not Lottie) is the pipeline for later **signature animated icons** — its interactive **state machines** (idle / press / success) and gesture-scrub beat Lottie for UI micro-interactions. Introduced when the first animated icon lands (a screen phase), not in the foundation.
+- **Guardrail:** the circadian tint on icons is identity/atmosphere, **never a performance signal** (same rule as brand-hue cards).
+
 ## 9. Widgets — LOCKED
 
 Glanceable — each answers ONE question without opening the app (Apple's principle: "what changed / what's left / what to remember"). Utility over decoration. Dark, tabular figures, **accent = the live circadian color** (so the home/lock screen subtly shifts with the day), monotonic drain, tap → Today. Faux-glass/translucent (widgets can't truly backdrop-blur; iOS uses system materials).
@@ -168,6 +177,17 @@ Purposeful, calm, performant. Micro-interactions ≤500ms; ambient effects 30fps
 - **Transaction posting:** each new transaction slides/fades into the ledger + a soft haptic.
 - **Cards & carousels:** tap → scale/transition to detail; carousels are **manual swipe only** (no auto-advance), peek the next.
 - **Stamps:** Day-Type / statement stamp-in is a satisfying moment.
+
+### Motion & performance engineering — LOCKED (v1 build)
+The stack that delivers "buttery, flawless, installed-for-the-feel" **and** god-speed (§1 north star). Foundation laid in P2 (UI Foundation), applied by every screen phase.
+
+- **Spring foundation: Material 3 Expressive `MotionScheme`** (`MotionScheme.expressive()` in `DryftTheme`). All motion pulls spring tokens from it → physical, consistent, and **interruptible/retargetable** (tap mid-animation and it redirects, never restarts). This is what feels *alive* vs *timed*.
+- **Cross-screen: `SharedTransitionLayout` + Navigation-Compose + predictive back.** One shared-transition scope wraps the shell; `sharedElement`/`sharedBounds` morph drill-downs (merchant→sheet, Today→seal, Story card→wrap) with no cut; predictive-back is gesture-scrubbed (default on Android 15+). Navigation-Compose is pulled forward to P2 (was P7) because these need the NavHost path — build-as-needed (ADR-0010).
+- **Choreography principles** (from award/motion-reel work — Awwwards/Framer/Godly/Mobbin — + the classic 12 animation principles), baked into reusable primitives: **staggered entrances**, **spring overshoot + settle** (follow-through), **secondary action** (glow pulses when a transaction posts), **shared-element continuity**, **gesture-scrubbed** motion (predictive back / the seal), subtle **depth/parallax** (glass catching the glow), **haptic-synced** key moments, **number/text reveals** (odometer).
+- **120fps rule (the discipline that keeps beauty cheap):** animate via `graphicsLayer` (alpha/scale/translate) and read animated state in the **draw phase** (`drawBehind`/`drawWithCache`) — never trigger recomposition/layout in an animation loop; no allocation in the loop. Request 120Hz via the Compose 1.9 adaptive-refresh modifier on animating composables.
+- **God-speed craft (verified, not hoped):** ship a **Baseline Profile** (20–40% faster cold start, lowest-risk win); enable **Compose strong-skipping** + a stability config; measure with **Macrobenchmark + JankStats** — target **P99 frame < 8ms @ 120Hz**, jank-free the critical first seconds. Performance is a **done-criterion**, not a nicety.
+- **Fallbacks:** system "remove animations" (or low battery) → springs collapse to `snap()` + haptic; static-accent option for the circadian cycle; Haze → scrim (§5).
+- **Inspiration board** (browse / the motion "reels"): [Awwwards Motion](https://www.awwwards.com/websites/motion/) · [Framer Motion](https://www.awwwards.com/websites/framer-motion/) · [GSAP](https://www.awwwards.com/websites/gsap/) · [Godly](https://godly.website/) · [Mobbin Finance](https://mobbin.com/explore/mobile/app-categories/finance) · [Mobbin Awards](https://mobbin.com/awards) · [Muzli Motion](https://muz.li/inspiration/motion-design/) · [Motion Design Awards](https://www.motiondesignawards.com/). Mine for *principles*, translate to GPU-cheap Compose — never copy web-only tricks.
 
 ## 12. Accessibility — LOCKED
 
