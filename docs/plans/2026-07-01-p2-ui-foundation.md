@@ -16,6 +16,7 @@
 - **Circadian tint / brand hue = identity only, never a performance signal** (design-spec §6/§8).
 - **Pure logic** (circadian color mapping, contrast math, odometer digit/direction, resolver cache) lives in plain-Kotlin form that is **JVM-unit-testable without Android** (use ARGB `Long` + a pure WCAG contrast fn; map to Compose `Color` only at the composable boundary).
 - **Fonts bundled, not fetched:** Inter variable + Material Symbols Rounded variable as font resources (both OFL). No runtime font download.
+- **Frugal by default (design-spec §1.8 / §11 Battery):** the 120Hz is spent **only on brief interactions**; the ambient glow renders at a **low frame rate** and **pauses when unseen**; one **`QualityTier` (Full→Reduced→Static)** driven by battery level + `isPowerSaveMode()` + `getThermalHeadroom()` degrades glow/blur/motion gracefully (unified with reduce-motion/-transparency). Glass stays targeted (no stacked blur / overdraw). Background stays as ADR-0009 (no persistent service). Battery draw is **measured**, not assumed.
 
 ## File / module structure
 ```
@@ -96,7 +97,7 @@ baselineprofile/                            (Macrobenchmark module)
 
 - [ ] **Step 1:** A `Modifier`/composable that draws the value-glow behind content: a **radial `ShaderBrush`** (`RadialGradientShader`) whose center-color = the live accent and whose radius/intensity tracks a `remainingFraction` param — drawn in **`drawWithCache { onDrawBehind { … } }`** so the color read stays in the **draw phase** (no recomposition). ([Brush docs](https://developer.android.com/develop/ui/compose/graphics/draw/brush))
 - [ ] **Step 2:** Drive the accent from the clock: interpolate `CircadianAccent.accentAt(nowMinute)` and animate it **slowly** (an `Animatable`/`animateColorAsState` over a long duration, or recompute per-minute) — no visible jumps. Add the value to `LocalCircadianAccent` so glass + icons can tint from it.
-- [ ] **Step 3:** Fallbacks: `rememberReducedMotion()` or low battery → **static** accent (the indigo anchor); expose a `staticAccent` override (settings). Cap ambient updates (~30fps / per-minute recolor); request 120Hz via the adaptive-refresh modifier only while a foreground animation is active.
+- [ ] **Step 3 (frugal):** the glow reads **`QualityTier`** (Task C3): `STATIC` → indigo-anchor, no animation; `REDUCED` → lower glow-fps; `FULL` → normal. **Lifecycle-pause** the animation when not visible (screen-off / backgrounded / off-screen). Render at a **low frame rate** (the glow drifts over hours — request LOW via the frame-rate modifier, never 120Hz for ambient). Expose a `staticAccent` settings override. (design-spec §11 Battery)
 - [ ] **Step 4:** Gallery-verified (Milestone E). **Commit** — `feat(designsystem): ambient value-glow canvas (draw-phase, circadian-driven)`.
 
 ---
@@ -107,7 +108,7 @@ baselineprofile/                            (Macrobenchmark module)
 **Files:** `glass/GlassSurface.kt`.
 
 - [ ] **Step 1:** A `GlassSurface` composable wrapping **Haze** (`hazeSource`/`hazeEffect` per the library's current API — verify at execution) + a **barrier layer** (10–30% tint) so text stays ≥ 4.5:1; blur 15–40px; it **catches `LocalCircadianAccent`** (subtle tint shifts with the day).
-- [ ] **Step 2:** Fallback: below API 31 / **reduce-transparency** / low battery → Haze's scrim (or an opaque low-opacity fill). Expose an in-app **transparency intensity** (0 = opaque). (design-spec §5)
+- [ ] **Step 2 (frugal):** reads **`QualityTier`** (Task C3): `REDUCED` → thinner/less blur; `STATIC` / below API 31 / **reduce-transparency** → Haze's scrim (opaque low-opacity fill). Expose in-app **transparency intensity** (0 = opaque). **Never stack blurred layers** (overdraw); one blur pass per surface. (design-spec §5/§11)
 - [ ] **Step 3: Commit** — `feat(designsystem): GlassSurface on Haze + barrier + scrim fallback`.
 
 ### Task C2: `Odometer` (TDD on the pure part)
@@ -117,10 +118,11 @@ baselineprofile/                            (Macrobenchmark module)
 - [ ] **Step 2: Implement** + composable: a `Row` of per-digit `AnimatedContent` sliding vertically (`slideInVertically`/`fadeIn`) using the **MotionScheme** spring; Inter **tabular** figures so widths don't jitter; direction from the pure helper. ([Animation docs](https://developer.android.com/develop/ui/compose/animation/composables-modifiers))
 - [ ] **Step 3: Run — PASS. Commit** — `feat(designsystem): odometer (per-digit spring roll, tabular)`.
 
-### Task C3: Motion primitives + reduce-motion
-**Files:** `motion/Motion.kt`, `motion/PostingRow.kt`, `motion/Stamp.kt`, `motion/StaggeredReveal.kt`.
+### Task C3: Motion primitives + reduce-motion + the adaptive `QualityTier`
+**Files:** `motion/Motion.kt`, `perf/QualityTier.kt`, `motion/PostingRow.kt`, `motion/Stamp.kt`, `motion/StaggeredReveal.kt`.
 
-- [ ] **Step 1:** `Motion.kt` — `rememberReducedMotion()` (reads `Settings.Global.ANIMATOR_DURATION_SCALE == 0`; **SPIKE:** confirm best signal + also expose an in-app toggle) and a `hapticTick()` helper; expose the standard spring specs pulled from `MotionScheme`.
+- [ ] **Step 1a:** `Motion.kt` — `rememberReducedMotion()` (reads `Settings.Global.ANIMATOR_DURATION_SCALE == 0`; **SPIKE:** confirm best signal + also expose an in-app toggle) and a `hapticTick()` helper; expose the standard spring specs pulled from `MotionScheme`.
+- [ ] **Step 1b:** `perf/QualityTier.kt` — `enum QualityTier { FULL, REDUCED, STATIC }` + `rememberQualityTier()` that unifies the frugality signals (design-spec §11 Battery): **battery level** (BatteryManager), **`PowerManager.isPowerSaveMode()`** (+ observe `ACTION_POWER_SAVE_MODE_CHANGED`), **`getThermalHeadroom()`** (API 30+; degrade before OS throttling — **SPIKE:** device support/forecast), and reduce-motion/-transparency → the tier. Also a `preferredFrameRate` helper: HIGH only for active interactions, LOW for the ambient glow. **This is the single switch the glow (B2), glass (C1), and springs read** — one place, graceful degradation everywhere.
 - [ ] **Step 2:** `StaggeredReveal` (index-delayed entrance for lists/cards), `PostingRow` (slide/fade-in + soft haptic — the "transaction posts" moment; a secondary-action glow pulse hook), `Stamp` (scale-overshoot + haptic — the seal/Day-Type stamp). All spring-based; all collapse to `snap()` + haptic under reduce-motion.
 - [ ] **Step 3: Commit** — `feat(designsystem): staggered reveal + posting + stamp + reduced-motion`.
 
@@ -166,12 +168,13 @@ baselineprofile/                            (Macrobenchmark module)
 - [ ] **Step 2:** Enable **Compose strong-skipping** (compiler default on Kotlin 2.x — verify) + a `compose_stability.conf` marking our immutable token/UiState classes stable.
 - [ ] **Step 3:** Generate + apply the profile; **Commit** — `perf: baseline profile + compose stability config`.
 
-### Task E2: Jank verification (the god-speed gate)
-**Files:** `perf/JankReporter.kt`, `baselineprofile/ScrollJankBenchmark.kt`, `StartupBenchmark.kt`.
+### Task E2: Jank + power verification (the god-speed + frugal gate)
+**Files:** `perf/JankReporter.kt`, `baselineprofile/ScrollJankBenchmark.kt`, `StartupBenchmark.kt`, `baselineprofile/GlowPowerBenchmark.kt`.
 
-- [ ] **Step 1:** Wire **JankStats** in debug (log janky frames). Add the **adaptive-refresh** modifier to animating composables (glow, odometer) to request 120Hz while animating.
-- [ ] **Step 2:** `StartupBenchmark` (cold-start time) + `ScrollJankBenchmark` (frame durations scrolling the glass-over-list gallery). **Gate:** frames sane, **P99 < 8ms @ 120Hz**, no dropped frames in the first seconds (with the Baseline Profile). ([JankStats](https://developer.android.com/topic/performance/jankstats))
-- [ ] **Step 3: Commit** — `perf: jankstats + macrobenchmark jank gate (P99<8ms @120Hz)`.
+- [ ] **Step 1:** Wire **JankStats** in debug (log janky frames). Frame-rate budgeting (Task C3 helper): request **HIGH (120Hz)** only while an *interaction* animates (odometer, drill-down, predictive back); the **ambient glow requests LOW** — verify it does **not** hold high refresh at idle.
+- [ ] **Step 2 (jank gate):** `StartupBenchmark` (cold-start) + `ScrollJankBenchmark` (frame durations scrolling the glass-over-list gallery). **Gate:** **P99 < 8ms @ 120Hz**, no dropped frames in the first seconds (with the Baseline Profile). ([JankStats](https://developer.android.com/topic/performance/jankstats))
+- [ ] **Step 3 (power gate):** measure with the **Macrobenchmark Power metric** (+ Perfetto power rails / `dumpsys batterystats` for spot checks — Battery Historian is deprecated) the **idle-glow-on-Today** draw and an interaction burst; record a **budget** and assert no gross regression. Sanity-check the `QualityTier` degradation actually lowers draw (power-save/thermal → Reduced/Static). ([Power Profiler](https://developer.android.com/topic/performance/power/battery-historian))
+- [ ] **Step 4: Commit** — `perf: jankstats + macrobenchmark jank & power gates (P99<8ms; idle-glow budget)`.
 
 ### Task E3: Design Gallery (the P2 proof)
 **Files:** `ui/gallery/DesignGalleryScreen.kt`.
@@ -190,11 +193,12 @@ baselineprofile/                            (Macrobenchmark module)
 - **The signature is live:** the `AmbientGlowCanvas` glows and **drifts through the full circadian cycle** (fast-forwardable in the gallery); glass surfaces render, catch the glow, and **fall back** (reduce-transparency/API<31/battery); `DryftIcon` does the outlined→filled **fill-morph** on tab select.
 - **Buttery motion:** odometer roll, posting slide+haptic, stamp, staggered reveal, and one **shared-element drill-down + predictive back** all feel iPhone-grade; springs come from `MotionScheme.expressive()` and **redirect on interruption**.
 - **God-speed, verified (not claimed):** Baseline Profile applied; Compose strong-skipping on; **Macrobenchmark + JankStats show P99 < 8ms @ 120Hz** and jank-free first seconds on the test phone.
+- **Frugal, verified:** ambient glow renders at a **low rate** (does not hold 120Hz at idle) and **pauses when unseen**; the **`QualityTier`** degrades glow/blur/motion under power-save / low battery / thermal pressure (unified with reduce-motion/-transparency); glass is single-pass (no stacked-blur overdraw); the **idle-glow power draw sits within budget** (Macrobenchmark power metric). Background unchanged (ADR-0009).
 - **Accessible:** the contrast-invariant unit test is green (every circadian phase ≥ 4.5:1); reduce-motion → snap+haptic; reduce-transparency → opaque; static-accent option works; 48dp targets.
 - **Tests:** JVM unit tests green (`CircadianAccent` + contrast, odometer digit/direction, resolver cache); benchmarks run.
 
 ## Self-review notes
 - **Spec coverage:** design-spec §2 aesthetic (glow) ✓ B; §3 nav shell ✓ D; §5 glass=Haze ✓ C1; §8 tokens/type/spacing ✓ A2, iconography ✓ C4; §11 full motion+perf stack ✓ A2/C/E; §1.7 north-star (feel + 120fps) ✓ E. ADR-0007 ✓, ADR-0010 build-as-needed (nav pulled forward) ✓.
 - **Deferred & flagged (build-as-needed, ADR-0010):** Rive animated icons (first animated-icon phase); real Today/Merchants/Story content (P3/P4/P5); Navigation deep-links from widgets (P7). The scaffolds + nav graph exist now so those phases just fill them.
-- **Open spikes (official-docs-first at execution):** material3 `MotionScheme.expressive()` min version; Compose adaptive-refresh min version (≈1.9); Haze current API names; `FontVariation` FILL/weight axis rendering on target devices (fallback: cross-fade two glyphs); best reduce-motion signal on Android.
+- **Open spikes (official-docs-first at execution):** material3 `MotionScheme.expressive()` min version; Compose adaptive-refresh / `preferredFrameRate` min version (≈1.9); Haze current API names; `FontVariation` FILL/weight axis rendering on target devices (fallback: cross-fade two glyphs); best reduce-motion signal on Android; `getThermalHeadroom()` support + forecast window on the test device (fallback: battery-level + power-save only for `QualityTier`); Macrobenchmark power-metric availability on the test phone.
 - **Ponytail ceilings noted in code:** sRGB accent lerp (→ OKLab if muddy); in-memory (not disk) icon cache (→ disk if cold-start icons lag); one shared-element reference (screens add their own).
