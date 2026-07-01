@@ -1,7 +1,6 @@
 plugins {
     alias(libs.plugins.android.test)
-    // baselineprofile Gradle plugin dropped (AGP 9.2 incompatible) — this stays a plain com.android.test
-    // Macrobenchmark module. Run gates via connected<Variant>AndroidTest; BaselineProfileRule still works.
+    alias(libs.plugins.baselineprofile) // benchmark 1.5.0-alpha06 supports AGP 9.1+
 }
 
 android {
@@ -18,22 +17,15 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
     targetProjectPath = ":app"
-    // Macrobenchmark must be self-instrumenting (run in its own process, launch the app separately).
-    // AGP 9.2 otherwise sets the instrumentation targetPackage to the app -> NOT-SELF-INSTRUMENTING.
-    experimentalProperties["android.experimental.self-instrumenting"] = true
-
-    // Must mirror the app's non-debuggable `benchmark` build type so variant matching resolves
-    // (official Macrobenchmark multi-module setup). This is the only variant we run.
-    buildTypes {
-        create("benchmark") {
-            signingConfig = signingConfigs.getByName("debug") // sign the test APK so it installs
-            matchingFallbacks += listOf("release")
-        }
-    }
 }
 
 kotlin {
     jvmToolchain(17)
+}
+
+// The plugin owns the profiling variants + self-instrumenting; generate/measure on the connected device.
+baselineProfile {
+    useConnectedDevices = true
 }
 
 dependencies {

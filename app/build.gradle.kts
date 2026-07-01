@@ -3,12 +3,7 @@ plugins {
     alias(libs.plugins.compose.compiler)
     alias(libs.plugins.ksp)
     alias(libs.plugins.hilt)
-    // NOTE: androidx.baselineprofile Gradle plugin 1.4.1 rejects AGP 9.2 ("not a supported android
-    // module"). FIX (verified via release notes): bump `benchmark` 1.4.1 -> 1.5.0-alpha06, which adds
-    // AGP/R8 9.1+ support, then re-add `alias(libs.plugins.baselineprofile)` here +
-    // `baselineProfile(project(":baselineprofile"))` in dependencies for automated profile gen/merge.
-    // Until then, macrobenchmarks still run via the :baselineprofile com.android.test module;
-    // profileinstaller consumes app/src/main/baseline-prof.txt when present.
+    alias(libs.plugins.baselineprofile) // benchmark 1.5.0-alpha06 supports AGP 9.1+
 }
 
 android {
@@ -26,15 +21,9 @@ android {
         release {
             isMinifyEnabled = false
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
-            // Signed with the debug key (no release keystore yet) so benchmark builds install & run.
+            // Signed with the debug key (no release keystore yet) so the baselineprofile plugin's
+            // nonMinifiedRelease / benchmarkRelease variants install & run.
             signingConfig = signingConfigs.getByName("debug")
-        }
-        // Non-debuggable, release-like build the Macrobenchmark module runs against (representative perf).
-        create("benchmark") {
-            initWith(getByName("release"))
-            signingConfig = signingConfigs.getByName("debug")
-            matchingFallbacks += listOf("release")
-            isDebuggable = false
         }
     }
     compileOptions {
@@ -90,4 +79,6 @@ dependencies {
     implementation(libs.work.runtime)
     implementation(libs.hilt.work) // HiltWorkerFactory used by DryftApplication
     implementation(libs.errorprone.annotations) // Dagger's generated component references @CanIgnoreReturnValue
+
+    baselineProfile(project(":baselineprofile")) // plugin merges the generated profile into the app
 }
