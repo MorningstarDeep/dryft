@@ -60,6 +60,7 @@ dependencies {
     debugImplementation(libs.compose.ui.tooling)
 
     implementation(libs.navigation.compose) // NavHost + predictive back (P2 shell)
+    implementation(libs.hilt.navigation.compose) // hiltViewModel() in nav destinations
     implementation(libs.haze)               // glass bottom nav / surfaces
 
     implementation(libs.hilt.android)

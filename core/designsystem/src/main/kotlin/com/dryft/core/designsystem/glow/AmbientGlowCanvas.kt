@@ -27,18 +27,50 @@ import kotlinx.coroutines.delay
 import java.util.Calendar
 
 /**
- * The signature value-glow canvas (design-spec §2/§11): a soft radial glow behind content whose
- * **hue follows the circadian cycle** (time of day) and whose **radius + intensity track the remaining
- * balance** (fuller/warmer when high, receding/cooling as you spend down). Money-framed atmosphere,
- * never a clock.
- *
- * Frugal by construction: the hue drifts <=2/channel per minute (invisible), so there is NO per-frame
- * animation loop — the glow is redrawn only when the minute ticks or [remainingFraction] changes, in the
- * **draw phase** (`drawWithCache`/`onDrawBehind`), and the surface requests a LOW frame rate. The clock
- * ticker is lifecycle-paused (stops when backgrounded / screen-off). Under [QualityTier.STATIC] (power-save,
- * low battery, thermal, or the static-accent preference) it anchors to indigo with no clock read.
- *
- * Provides [LocalCircadianAccent] to [content] so glass + icons tint from the same live accent.
+ * The live circadian accent for [minuteOfDay] (design-spec §8) — frozen to the indigo anchor under the
+ * static-accent preference or [QualityTier.STATIC]. Compute once at the app root and provide it via
+ * [LocalCircadianAccent] so glass + icons (even chrome outside the glow) tint from the same value.
+ */
+@Composable
+fun rememberCircadianAccentColor(minuteOfDay: Int): Color {
+    val tier = rememberQualityTier()
+    val frozen = LocalStaticAccent.current || tier == QualityTier.STATIC
+    return if (frozen) DryftColors.IndigoAnchor else Color(CircadianAccent.accentAt(minuteOfDay).toInt())
+}
+
+/**
+ * Draws the signature value-glow behind content (design-spec §2/§11): a single radial pass whose color is
+ * the circadian [accent] and whose radius + intensity track [remainingFraction] (fuller/warmer when high,
+ * receding/cooling as you spend down). Drawn in the **draw phase** (`drawWithCache`/`onDrawBehind`) with
+ * no per-frame loop; requests a LOW frame rate. [dim] (< 1) recedes it under [QualityTier.REDUCED].
+ */
+fun Modifier.ambientGlow(accent: Color, remainingFraction: Float, dim: Float = 1f): Modifier =
+    this
+        .preferredFrameRate(FRAME_RATE_AMBIENT)
+        .drawWithCache {
+            val fraction = remainingFraction.coerceIn(0f, 1f)
+            val center = Offset(size.width * 0.5f, size.height * 0.30f)
+            val radius = size.maxDimension * (0.55f + 0.45f * fraction)
+            val peak = (0.14f + 0.30f * fraction) * dim
+            val brush = Brush.radialGradient(
+                colorStops = arrayOf(
+                    0.0f to accent.copy(alpha = peak),
+                    0.55f to accent.copy(alpha = peak * 0.45f),
+                    1.0f to Color.Transparent,
+                ),
+                center = center,
+                radius = radius,
+            )
+            onDrawBehind {
+                drawRect(DryftColors.Base) // true-dark OLED base
+                drawRect(brush)            // single glow pass, no stacked overdraw
+            }
+        }
+
+/**
+ * Self-contained value-glow surface: computes the accent, draws the glow, and provides
+ * [LocalCircadianAccent] to [content]. Handy for the Design Gallery's scrubbable demo. The app shell
+ * instead computes the accent once at the root (see [rememberCircadianAccentColor] + [ambientGlow]).
  */
 @Composable
 fun AmbientGlowCanvas(
@@ -48,41 +80,9 @@ fun AmbientGlowCanvas(
     content: @Composable () -> Unit,
 ) {
     val tier = rememberQualityTier()
-    val staticAccent = LocalStaticAccent.current
-    val frozen = staticAccent || tier == QualityTier.STATIC
-
-    val accent: Color = if (frozen) {
-        DryftColors.IndigoAnchor
-    } else {
-        Color(CircadianAccent.accentAt(minuteOfDay).toInt())
-    }
-
-    // Dimmer/receded when quality is reduced or the balance is low (the "cooling" as you spend down).
-    val tierScale = if (tier == QualityTier.REDUCED) 0.7f else 1f
-    val fraction = remainingFraction.coerceIn(0f, 1f)
-
-    Box(
-        modifier
-            .preferredFrameRate(FRAME_RATE_AMBIENT) // ambient drifts over hours — never hold 120Hz
-            .drawWithCache {
-                val center = Offset(size.width * 0.5f, size.height * 0.30f)
-                val radius = size.maxDimension * (0.55f + 0.45f * fraction)
-                val peak = (0.14f + 0.30f * fraction) * tierScale
-                val brush = Brush.radialGradient(
-                    colorStops = arrayOf(
-                        0.0f to accent.copy(alpha = peak),
-                        0.55f to accent.copy(alpha = peak * 0.45f),
-                        1.0f to Color.Transparent,
-                    ),
-                    center = center,
-                    radius = radius,
-                )
-                onDrawBehind {
-                    drawRect(DryftColors.Base) // true-dark OLED base
-                    drawRect(brush)            // single glow pass, no stacked overdraw
-                }
-            }
-    ) {
+    val accent = rememberCircadianAccentColor(minuteOfDay)
+    val dim = if (tier == QualityTier.REDUCED) 0.7f else 1f
+    Box(modifier.ambientGlow(accent, remainingFraction, dim)) {
         CompositionLocalProvider(LocalCircadianAccent provides accent, content = content)
     }
 }

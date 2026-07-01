@@ -1,0 +1,137 @@
+package com.dryft.ui.profile
+
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewModelScope
+import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import com.dryft.core.designsystem.icon.DryftIcon
+import com.dryft.core.designsystem.theme.DryftColors
+import com.dryft.core.domain.model.SleepWindow
+import com.dryft.core.domain.repo.SettingsRepository
+import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.stateIn
+import javax.inject.Inject
+
+@HiltViewModel
+class ProfileViewModel @Inject constructor(settings: SettingsRepository) : ViewModel() {
+    val sleepWindow: StateFlow<SleepWindow?> =
+        settings.sleepWindow.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+}
+
+/**
+ * Profile / settings (design-spec §3): the live accessibility + frugality toggles (which the whole app
+ * and the Design Gallery honor), the sleep window (from [SettingsRepository]), and links to the retained
+ * P1 debug ledger + the Design Gallery. Sleep-window editing is wired in a later phase.
+ */
+@Composable
+fun ProfileScreen(
+    prefs: com.dryft.ui.shell.ShellPrefs,
+    onOpenDebug: () -> Unit,
+    onOpenGallery: () -> Unit,
+    onBack: () -> Unit,
+    vm: ProfileViewModel = hiltViewModel(),
+) {
+    val sleep by vm.sleepWindow.collectAsStateWithLifecycle()
+    Column(
+        Modifier
+            .fillMaxSize()
+            .statusBarsPadding()
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 20.dp, vertical = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            DryftIcon(
+                icon = DryftIcon.Back,
+                contentDescription = "Back",
+                tint = DryftColors.TextHigh,
+                modifier = Modifier.clickable(onClick = onBack).padding(4.dp),
+            )
+            Text(
+                "Profile",
+                style = MaterialTheme.typography.headlineSmall,
+                color = DryftColors.TextHigh,
+                modifier = Modifier.padding(start = 8.dp),
+            )
+        }
+
+        SectionLabel("Appearance & accessibility")
+        ToggleRow("Reduce motion", "Springs snap; a soft haptic stays.", prefs.reduceMotion) { prefs.reduceMotion = it }
+        ToggleRow("Reduce transparency", "Glass becomes an opaque surface.", prefs.reduceTransparency) { prefs.reduceTransparency = it }
+        ToggleRow("Static accent", "Freeze the circadian glow to the indigo anchor.", prefs.staticAccent) { prefs.staticAccent = it }
+
+        SectionLabel("Tracking")
+        ValueRow("Sleep window", sleep?.let { "${hhmm(it.startMinute)} – ${hhmm(it.endMinute)}" } ?: "…")
+
+        SectionLabel("Developer")
+        LinkRow("Debug ledger", onOpenDebug)
+        LinkRow("Design Gallery", onOpenGallery)
+    }
+}
+
+@Composable
+private fun SectionLabel(text: String) = Text(
+    text.uppercase(),
+    style = MaterialTheme.typography.labelMedium,
+    color = DryftColors.TextLow,
+    modifier = Modifier.padding(top = 20.dp, bottom = 6.dp),
+)
+
+@Composable
+private fun ToggleRow(title: String, subtitle: String, checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().padding(vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(title, style = MaterialTheme.typography.bodyLarge, color = DryftColors.TextHigh)
+            Text(subtitle, style = MaterialTheme.typography.bodySmall, color = DryftColors.TextMedium)
+        }
+        Switch(checked = checked, onCheckedChange = onCheckedChange)
+    }
+}
+
+@Composable
+private fun ValueRow(title: String, value: String) {
+    Row(
+        Modifier.fillMaxWidth().padding(vertical = 12.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+    ) {
+        Text(title, style = MaterialTheme.typography.bodyLarge, color = DryftColors.TextHigh)
+        Text(value, style = MaterialTheme.typography.bodyLarge, color = DryftColors.TextMedium)
+    }
+}
+
+@Composable
+private fun LinkRow(title: String, onClick: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = 14.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(title, style = MaterialTheme.typography.bodyLarge, color = DryftColors.TextHigh)
+        Text("›", style = MaterialTheme.typography.titleLarge, color = DryftColors.TextLow)
+    }
+}
+
+private fun hhmm(minuteOfDay: Int): String = "%02d:%02d".format((minuteOfDay / 60) % 24, minuteOfDay % 60)
