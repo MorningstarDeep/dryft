@@ -15,8 +15,8 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runTest
 import org.junit.Assume.assumeTrue
 import org.junit.Test
+import org.junit.Assert.assertEquals
 import org.junit.runner.RunWith
-import kotlin.test.assertEquals
 
 /**
  * End-to-end engine check on a real device: reconstruct today's ledger from UsageStatsManager and
