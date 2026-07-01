@@ -28,6 +28,7 @@ object Route {
     const val PROFILE = "profile"
     const val DEBUG = "debug"
     const val GALLERY = "gallery"
+    const val GALLERY_DETAIL = "gallery_detail"
     val topLevel = setOf(TODAY, MERCHANTS, STORY)
 }
 
@@ -79,6 +80,14 @@ fun DryftNavHost(
                 animatedScope = this,
                 sharedScope = sharedScope,
                 prefs = prefs,
+                onBack = { nav.popBackStack() },
+                onOpenDetail = { nav.navigate(Route.GALLERY_DETAIL) },
+            )
+        }
+        composable(Route.GALLERY_DETAIL) {
+            com.dryft.ui.gallery.GalleryDetailScreen(
+                animatedScope = this,
+                sharedScope = sharedScope,
                 onBack = { nav.popBackStack() },
             )
         }

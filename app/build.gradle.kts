@@ -62,6 +62,8 @@ dependencies {
     implementation(libs.navigation.compose) // NavHost + predictive back (P2 shell)
     implementation(libs.hilt.navigation.compose) // hiltViewModel() in nav destinations
     implementation(libs.haze)               // glass bottom nav / surfaces
+    implementation(libs.metrics.performance) // JankStats — live jank overlay in the Design Gallery
+    implementation(libs.profileinstaller)    // applies the Baseline Profile at runtime (Milestone E)
 
     implementation(libs.hilt.android)
     ksp(libs.hilt.compiler)
