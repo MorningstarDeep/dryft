@@ -17,4 +17,5 @@ plugins {
     id("org.gradle.toolchains.foojay-resolver-convention") version "1.0.0"
 }
 rootProject.name = "Dryft"
-include(":app", ":core:domain", ":core:data")
+include(":app", ":core:domain", ":core:data", ":core:designsystem")
+// ponytail: :baselineprofile (com.android.test) is added in Milestone E where it's actually built.

@@ -44,6 +44,7 @@ kotlin {
 dependencies {
     implementation(project(":core:domain"))
     implementation(project(":core:data"))
+    implementation(project(":core:designsystem"))
 
     implementation(libs.core.ktx)
     implementation(libs.activity.compose)
@@ -54,8 +55,12 @@ dependencies {
     implementation(composeBom)
     implementation(libs.compose.ui)
     implementation(libs.compose.material3)
+    implementation(libs.compose.animation) // SharedTransitionLayout / AnimatedContent for the shell
     implementation(libs.compose.ui.tooling.preview)
     debugImplementation(libs.compose.ui.tooling)
+
+    implementation(libs.navigation.compose) // NavHost + predictive back (P2 shell)
+    implementation(libs.haze)               // glass bottom nav / surfaces
 
     implementation(libs.hilt.android)
     ksp(libs.hilt.compiler)
