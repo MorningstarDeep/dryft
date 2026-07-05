@@ -59,6 +59,7 @@ dependencies {
     implementation(libs.activity.compose)
     implementation(libs.lifecycle.viewmodel.compose)
     implementation(libs.lifecycle.runtime.compose)
+    implementation(libs.lifecycle.process) // ProcessLifecycleOwner — "app came to foreground" for the greeting roll
 
     val composeBom = platform(libs.compose.bom)
     implementation(composeBom)

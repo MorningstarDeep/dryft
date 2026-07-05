@@ -11,6 +11,7 @@ import com.dryft.core.data.db.LedgerDao
 import com.dryft.core.data.repo.LedgerRepositoryImpl
 import com.dryft.core.data.repo.LedgerStore
 import com.dryft.core.data.repo.RoomLedgerStore
+import com.dryft.core.data.repo.SystemPackages
 import com.dryft.core.data.settings.SettingsDataStore
 import com.dryft.core.data.usage.AndroidUsageEventSource
 import com.dryft.core.data.usage.AppInfoResolver
@@ -34,7 +35,11 @@ object DataProvidesModule {
 
     @Provides @Singleton
     fun database(@ApplicationContext ctx: Context): DryftDatabase =
-        Room.databaseBuilder(ctx, DryftDatabase::class.java, "dryft.db").build()
+        Room.databaseBuilder(ctx, DryftDatabase::class.java, "dryft.db")
+            // The ledger is self-healing (rebuilt from UsageStats on every refresh — ADR-0009), so a
+            // destructive schema migration loses nothing durable. Real migrations start at launch.
+            .fallbackToDestructiveMigration(dropAllTables = true)
+            .build()
 
     @Provides
     fun ledgerDao(db: DryftDatabase): LedgerDao = db.ledgerDao()
@@ -51,6 +56,15 @@ object DataProvidesModule {
         val pm = ctx.packageManager
         return CachingAppInfoResolver(loader = { pkg -> loadAppInfoFromPackageManager(pm, pkg) })
     }
+
+    @Provides @Singleton
+    fun systemPackages(@ApplicationContext ctx: Context): SystemPackages = SystemPackages(
+        runCatching {
+            val home = android.content.Intent(android.content.Intent.ACTION_MAIN)
+                .addCategory(android.content.Intent.CATEGORY_HOME)
+            ctx.packageManager.queryIntentActivities(home, 0).map { it.activityInfo.packageName }.toSet()
+        }.getOrDefault(emptySet()),
+    )
 }
 
 @Module

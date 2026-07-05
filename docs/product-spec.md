@@ -36,7 +36,9 @@ The Intentionality score and any user-entered tasks live in **v3** — they requ
 
 ## 2. The core model
 
-### Rifts
+> **⚠ SUPERSEDED 2026-07-02 — ADR-0012: "Rifts"/seconds retired; TIME is the unit.** Everything below that says "Rift" or "second" now reads in **time (hours & minutes)**. The banking metaphor — merchants, transactions, statement, "spent", holdings, biggest purchase, dry wit — is **unchanged**; only the *unit* changed (a bank for your time, denominated in time). The live **per-second countdown is dropped**: Today leads with the day's **spend in time**, and "time left" is a calm, non-ticking secondary. The **dual-display law collapses to just time** (e.g. "1h 30m", no "· 5,420 Rifts"). "86,400 seconds / 24 hours" survives only as an optional onboarding reveal. Read the rest of this doc with "Rifts → time" substituted throughout.
+
+### Rifts *(retired — see banner; kept for history)*
 - **1 Rift = 1 second.** A normal day = **86,400 Rifts**, granted at local midnight.
 - The **live balance counts down to midnight** — it is the part of today that hasn't happened yet, not a budget you protect.
 - **One ledger. No Savings, no second currency, no carry-forward, no overrides.** (All of that was the removed economy.)

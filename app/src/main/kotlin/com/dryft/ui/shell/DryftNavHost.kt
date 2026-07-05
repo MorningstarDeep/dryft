@@ -37,6 +37,9 @@ class ShellPrefs {
     var reduceMotion by mutableStateOf(false)
     var reduceTransparency by mutableStateOf(false)
     var staticAccent by mutableStateOf(false)
+
+    /** Dev-only: preview tonight's seal ritual + night statement without consuming the real 11 PM seal. */
+    var previewSeal by mutableStateOf(false)
 }
 
 /** Tab switch that preserves each tab's back stack + scroll state. */
@@ -55,7 +58,7 @@ fun DryftNavHost(
     modifier: Modifier = Modifier,
 ) {
     NavHost(nav, startDestination = Route.TODAY, modifier = modifier) {
-        composable(Route.TODAY) { TodayScaffold() }
+        composable(Route.TODAY) { TodayScaffold(prefs = prefs, onOpenProfile = { nav.navigate(Route.PROFILE) }) }
         composable(Route.MERCHANTS) { MerchantsScaffold() }
         composable(Route.STORY) { StoryScaffold() }
         composable(Route.PROFILE) {

@@ -21,16 +21,39 @@ object CircadianAccent {
     private const val DAY = 1440
     private const val BASE = 0xFF0D0E12L
 
-    /** The sun-following cycle. Anchors chosen so every phase (and interpolation) clears WCAG 4.5:1. */
+    /**
+     * The sun-following cycle — a full 24-hour wheel (founder: rich solid colours tracking the real
+     * day/night arc, perceptibly shifting every ~30 min): **bright vivid colours from sunrise through the
+     * day; from sunset onward an immediate, steady slide into dark, cool — but still saturated, never
+     * muted — night colours.** Hourly anchors + per-minute interpolation = a clear half-step every 30 min.
+     * Every anchor holds the locked 4.5:1 floor (luminance ≥ ~0.21, hand-verified; the every-minute test
+     * is the guarantee). Gold only at sunrise + golden hour; no orange overload, no pink.
+     */
     val phases: List<Phase> = listOf(
-        Phase("night-indigo", 0, 0xFF9A9AF2),       // 00:00 — brand anchor (indigo/twilight)
-        Phase("dawn-blue", 300, 0xFF74B4F2),         // 05:00
-        Phase("morning-yellow", 480, 0xFFFFD65C),    // 08:00
-        Phase("midday-gold", 720, 0xFFFFCB84),       // 12:00
-        Phase("afternoon-orange", 930, 0xFFFF9E6B),  // 15:30
-        Phase("golden", 1080, 0xFFF0A85E),           // 18:00
-        Phase("evening-teal", 1200, 0xFF5ED2C2),     // 20:00
-        Phase("dusk-twilight", 1320, 0xFFA88CEE),    // 22:00 — cools back toward the indigo anchor
+        Phase("midnight-indigo", 0, 0xFF7476E0),   // deep rich indigo — the night register
+        Phase("night-indigo-blue", 60, 0xFF6F7FE3),
+        Phase("small-hours-blue", 120, 0xFF6B8AE6),
+        Phase("deep-night-blue", 180, 0xFF6A97EA),
+        Phase("pre-dawn-blue", 240, 0xFF74A8EE),
+        Phase("dawn-blue", 300, 0xFF86B9F0),       // 05:00 — the sky lightens
+        Phase("first-light-gold", 360, 0xFFE2C468),
+        Phase("sunrise-gold", 420, 0xFFF2C763),    // 07:00 — bright sunrise gold
+        Phase("morning-lime", 480, 0xFFABDB7C),
+        Phase("morning-green", 540, 0xFF7CDFA9),
+        Phase("late-morning-mint", 600, 0xFF7BE3B8),
+        Phase("mint-cyan", 660, 0xFF7EE0D8),
+        Phase("midday-cyan", 720, 0xFF7FDCF9),     // 12:00 — the brightest point
+        Phase("early-afternoon-sky", 780, 0xFF86D6FA),
+        Phase("afternoon-mint", 840, 0xFF85E0A9),
+        Phase("afternoon-green", 900, 0xFF8CDF86),
+        Phase("late-afternoon-lime", 960, 0xFFC0D970),
+        Phase("golden-hour", 1020, 0xFFEBC060),    // 17:00 — warm money-gold
+        Phase("sundown-green", 1080, 0xFF66C393),
+        Phase("sunset-teal", 1140, 0xFF35AC9C),    // 19:00 — sunset: the slide into night begins at once
+        Phase("deep-teal", 1200, 0xFF2E9E8F),      // 20:00 — already dark rich teal
+        Phase("night-blue", 1260, 0xFF5A7BE0),     // 21:00 — deep rich blue (no pale steel/sky blue)
+        Phase("violet-indigo", 1320, 0xFF7C74E4),  // 22:00
+        Phase("dusk-violet", 1380, 0xFF8B74E6),    // 23:00 — deep violet, wrapping to midnight indigo
     )
 
     /** The live accent for a minute-of-day [0,1440); wraps continuously at midnight. */

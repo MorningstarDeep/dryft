@@ -23,7 +23,7 @@ Companion to `product-spec.md` (the product/logic single-source). This is the **
 **"Dark-first, time-reactive money terminal."**
 
 - **Calm base:** near-black premium surface, ONE vivid Rift accent, high-contrast numerals, generous negative space; color only as signal.
-- **Signature — the ambient "value-glow" canvas:** instead of any object/timer metaphor, the background is a soft ambient glow (à la YouTube Ambient Mode) driven by two things: **time of day** (warmer/brighter by day, softening to deep dark at night — a "companion" feel, per adaptive-theming research) and **remaining balance** (fuller/warmer when the day's Rifts are high; receding and cooling as you spend down). The day's passage and your spending are *felt* as atmosphere — money-framed (your value glowing/dimming), never a clock. Ambient layer only; data layer stays high-contrast (WCAG ≥4.5:1); a manual theme toggle is always available. *(An hourglass / sand metaphor was considered and **rejected** — it reads as a timer, not a bank. Do not revisit.)*
+- **Signature — the ambient "value-glow" canvas:** instead of any object/timer metaphor, the background is a soft ambient glow (à la YouTube Ambient Mode) driven by two things: **time of day** (warmer/brighter by day, softening to deep dark at night — a "companion" feel, per adaptive-theming research) and **remaining balance** (fuller/warmer when the day's Rifts are high; receding and cooling as you spend down). The day's passage and your spending are *felt* as atmosphere — money-framed (your value glowing/dimming), never a clock. Ambient layer only; data layer stays high-contrast (WCAG ≥4.5:1); a manual theme toggle is always available. **(Revised 2026-07-02: the glow *renders* only on the Today hero card, not as a full-screen background — see §4 revision + ADR-0007 amendment. The circadian accent still tints chrome app-wide.)** *(An hourglass / sand metaphor was considered and **rejected** — it reads as a timer, not a bank. Do not revisit.)*
 - **Story register:** full-bleed bold typography + gradients, Wrapped-style, for the nightly reveal, wraps, and shareable cards.
 
 Rationale: combines fintech clarity (dark + one accent + numbers-first), Wrapped's data-as-identity story mode, and a unique time-expressing signature that no competitor uses — fitting a *time* app wearing a money metaphor.
@@ -42,6 +42,8 @@ Rationale: research shows the dashboard is the part users ignore, and the audien
 - **Story** — everything retrospective & shareable: past statements, weekly/monthly/yearly wraps, insights, opt-in community.
 - **Profile / settings** — behind a header avatar (low-frequency; not a tab).
 
+*(Revised 2026-07-02: the bottom nav is a **floating glass pill** (wrap-width, centered, hovering over content) rather than a full-width slab — the selected tab expands to an accent chip with its label; unselected tabs are icon-only. Same 3 tabs + avatar.)*
+
 ## 4. Today screen (hero) — LOCKED
 
 Calm/dark register on the time-reactive canvas. Default landing.
@@ -53,6 +55,17 @@ Calm/dark register on the time-reactive canvas. Default landing.
 - **Living ledger:** today's transactions accreting (merchant · Rifts · time bracket), with **Sleep and Offline as the biggest holdings**. No charts on home.
 - **At-a-glance footer:** biggest purchase · pickups · quick-checks (reflexes) · longest session.
 - **The seal (day→night):** at reveal time the surface **rules off** — a line draws across, the day "stamps shut," and the dry-wit daily statement crossfades in **in place** (Material/View-Transitions motion: slow the change, draw the eye). The nightly reveal is the home transforming, not a separate screen.
+
+> **Revised 2026-07-02 (founder direction, after P3 on device — supersedes the layout above where they differ):** Today, top→bottom, is now:
+> 1. **Rotating dry-wit greeting** (Claude-style, time-of-day + light spend context; a fresh line each open; product-spec §10 voice).
+> 2. **Hero card** — the **only** place the circadian glow renders now (scoped, not an app-wide wash — see ADR-0007 amendment + §2): date · remaining-Rifts odometer · "Xh Ym left" · drain bar · spent · a small pickups/quick-checks line.
+> 3. **Four day cards** — **Top app · Sleep · Offline · Least-used app** (this is the at-a-glance layer now; biggest-purchase/longest-session fold in later or into Merchants).
+> 4. **Ledger** — every **on-screen transaction** sorted, **Sleep & Offline excluded** (they're the cards above); pure phone foreground time. New transactions still *post* in.
+> Rationale: the app-wide glow + rounded-card grid read as generic AI design; scoping the glow and giving Today a real *statement* structure (greeting → hero → cards → ruled ledger) makes it distinctive. Launcher/System UI are relabeled ("Home screen"/"System"), not shown by raw package label (product-spec §3).
+>
+> **Revised 2026-07-04 — the seal is BUILT (ADR-0013; detail in `docs/design-direction-2026-07-today-story.md` + `docs/design-direction-2026-07-seal.md`):** Today now has **two registers**: a lean **day mode** (hero, top cards, transactions, and a gold "TONIGHT AT 11" teaser) and, after the **23:00 seal ritual** (rule-off → hero drains → gold stamp + haptic), the **night statement** — the full narrated day-story (acts, chapters in their own hour's colours, full-bleed circadian act plates with ghost-numeral parallax, the most-used "headliner" held for Act IV, self-aware closer). Statement lifecycle: late entries post until midnight; after 00:00 it becomes yesterday's statement (available ~24h) and the teaser returns. Weekly/monthly wraps (P6) = Story tab, **Spotify-style full-screen card-by-card pager** + a home entry point; the nightly statement itself stays a scroll.
+>
+> **Revised again 2026-07-02 (founder direction):** the **hero card is a solid, richly colored surface** — a deep tone of the live circadian accent (deepened for lighter hues so off-white ink holds ≥4.5:1 across the cycle) — **no glow on it**; it simply **shifts hue slowly** as the accent drifts through the day. (A drifting in-card glow was tried and removed at the founder's request: solid reads richer/cleaner.) Top bar = a subtle **"Dryft" wordmark** (left) + avatar (right). The greeting is **personalized** with a local, user-set name (Profile → "Your name"; empty ⇒ witty no-name). Four day cards carry a matching subtle accent glow. **Flash fix:** the per-second countdown is a **separate stream** so only the odometer recomposes (state-hoisting), and **`preferredFrameRate` was removed** (see §11 note).
 
 ## 5. Material — targeted glassmorphism — LOCKED
 
@@ -126,6 +139,8 @@ Direction set; details (exact wrap card sequence, heatmap metric/coloring, commu
 - **Scale (mobile base 16):** Display (hero balance ~48–64) · Title · Headline · Body 16/14 · Caption (metadata). No thin weights under ~13px.
 - **Story register:** heavy/expressive weights of the same family for the bold Wrapped moments; a distinct display face is an optional later flourish.
 
+> **Revised 2026-07-02 (typography research + founder "typography matters"):** adopted a **two-family split** — **Inter** (variable, tabular `tnum`) for all **data/numbers/body/labels** (the odometer needs tabular so digits don't jitter), and **Space Grotesk** (variable, OFL, bundled) as the **voice/display face** for the greeting, headlines, and the wordmark — a grotesk with terminal/fintech character that breaks Inter's monotony (Inter-everywhere is itself an "AI-generic" tell). Craft details applied: negative tracking on large display, positive tracking on small-caps labels, tightened line-height/leading-trim, 13sp label floor held.
+
 ### Spacing
 - **8pt grid** (values multiples of 4/8); 16px screen margins; 16px card gutters (24px when cards are info-dense).
 
@@ -194,6 +209,7 @@ The stack that delivers "buttery, flawless, installed-for-the-feel" **and** god-
 A continuously-glowing, glass, 120Hz-capable app must be *frugal* or it frustrates users. Strategy, research-decided (official-docs-first):
 
 - **Frame-rate budgeting (biggest render lever).** Request **HIGH (120Hz)** only for *brief interactions* (odometer roll, drill-downs, predictive back); the **ambient glow runs LOW** — it drifts over *hours*, so it renders at a low rate, never 120Hz. Use Android 15+ **Adaptive Refresh Rate** + the `preferredFrameRate()`/frame-rate-category modifier (default low, boost on demand → up to ~40% display power saved passively). ([ARR](https://developer.android.com/develop/ui/views/animations/adaptive-refresh-rate))
+  > **Revised 2026-07-02:** `preferredFrameRate` is **removed for now** — on the test device it caused a **periodic screen flicker/flash** when animating content shared the surface (adaptive-refresh switching). Steady refresh beats the micro-optimized rate; revisit ARR later with per-device validation. Frugality now leans on: glow **paused under reduce-motion / off-screen**, single-pass draw, and the `QualityTier` ladder (unchanged).
 - **Pause when unseen.** All ambient/looping animation is **lifecycle-aware** — stops on screen-off, app-backgrounded, or composable off-screen. Never animate what can't be seen.
 - **Targeted blur / low overdraw.** Transparency + `RenderEffect` blur = alpha-blending + offscreen rasterization = real GPU/battery cost. Keep glass to the **locked surfaces only** (§5), never stack blurred layers, verify with the GPU-overdraw tool; drop blur first under pressure. True-dark OLED base + off-white text already saves panel power.
 - **Adaptive quality ladder (the signature strategy — ADPF thinking for a consumer app).** One **`QualityTier`** — **Full → Reduced → Static** — driven by **battery level**, **`PowerManager.isPowerSaveMode()`** (+ `ACTION_POWER_SAVE_MODE_CHANGED`), and **`PowerManager.getThermalHeadroom()`** (proactively degrade *before* the OS throttles — API 30+, forecast on API 36). Full = glow + blur + springs; Reduced = lower glow-fps + thinner/less blur; Static = no ambient animation, opaque scrim, snap motion. **Unifies** with reduce-motion / reduce-transparency (§12) — one switch degrades everything gracefully. ([Thermal API](https://developer.android.com/games/optimize/adpf/thermal))

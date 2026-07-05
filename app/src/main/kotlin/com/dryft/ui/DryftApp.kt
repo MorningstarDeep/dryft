@@ -2,6 +2,7 @@ package com.dryft.ui
 
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionLayout
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -16,11 +17,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
-import com.dryft.core.designsystem.glow.ambientGlow
 import com.dryft.core.designsystem.glow.rememberCircadianAccentColor
 import com.dryft.core.designsystem.glow.rememberCurrentMinuteOfDay
-import com.dryft.core.designsystem.perf.QualityTier
-import com.dryft.core.designsystem.perf.rememberQualityTier
+import com.dryft.core.designsystem.theme.DryftColors
 import com.dryft.core.designsystem.theme.LocalCircadianAccent
 import com.dryft.core.designsystem.theme.LocalReduceMotion
 import com.dryft.core.designsystem.theme.LocalReduceTransparency
@@ -62,7 +61,6 @@ fun DryftApp() {
     ) {
         val minute = rememberCurrentMinuteOfDay()
         val accent = rememberCircadianAccentColor(minute)
-        val dim = if (rememberQualityTier() == QualityTier.REDUCED) 0.7f else 1f
 
         CompositionLocalProvider(LocalCircadianAccent provides accent) {
             SharedTransitionLayout {
@@ -71,11 +69,12 @@ fun DryftApp() {
                 val showBar = route in Route.topLevel
 
                 Box(Modifier.fillMaxSize()) {
-                    // Background: glow + content = the haze source.
+                    // Solid app background — the circadian glow now lives only on Today's hero card
+                    // (design-spec §4, revised). This layer is the haze source for the glass nav.
                     Box(
                         Modifier
                             .fillMaxSize()
-                            .ambientGlow(accent, remainingFraction = 0.7f, dim = dim) // P3 wires the real balance
+                            .background(DryftColors.Base)
                             .hazeSource(hazeState),
                     ) {
                         DryftNavHost(nav, this@SharedTransitionLayout, prefs, Modifier.fillMaxSize())
@@ -88,18 +87,21 @@ fun DryftApp() {
                             onSelect = { nav.navigateTab(it) },
                             modifier = Modifier.align(Alignment.BottomCenter),
                         )
-                        // Header avatar → Profile (design-spec §3: not a tab).
-                        DryftIcon(
-                            icon = DryftIcon.Avatar,
-                            contentDescription = "Profile",
-                            tint = LocalCircadianAccent.current,
-                            size = 30.dp,
-                            modifier = Modifier
-                                .align(Alignment.TopEnd)
-                                .statusBarsPadding()
-                                .padding(16.dp)
-                                .clickable { nav.navigate(Route.PROFILE) },
-                        )
+                        // Today draws its own scrolling header (wordmark + avatar); the placeholder tabs
+                        // keep a fixed avatar so Profile stays reachable there.
+                        if (route != Route.TODAY) {
+                            DryftIcon(
+                                icon = DryftIcon.Avatar,
+                                contentDescription = "Profile",
+                                tint = LocalCircadianAccent.current, // circadian, per founder
+                                size = 30.dp,
+                                modifier = Modifier
+                                    .align(Alignment.TopEnd)
+                                    .statusBarsPadding()
+                                    .padding(16.dp)
+                                    .clickable { nav.navigate(Route.PROFILE) },
+                            )
+                        }
                     }
                 }
             }

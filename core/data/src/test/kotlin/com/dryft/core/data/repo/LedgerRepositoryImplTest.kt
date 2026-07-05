@@ -24,6 +24,10 @@ class LedgerRepositoryImplTest {
     private class FakeSettings(private val w: SleepWindow) : SettingsRepository {
         override val sleepWindow = flowOf(w)
         override suspend fun setSleepWindow(w: SleepWindow) {}
+        override val userName = flowOf("")
+        override suspend fun setUserName(name: String) {}
+        override val lastSealDay = flowOf(0L)
+        override suspend fun setLastSealDay(dayStartMs: Long) {}
     }
 
     private class FakeStore : LedgerStore {
@@ -43,6 +47,7 @@ class LedgerRepositoryImplTest {
             store = FakeStore(),
             settings = FakeSettings(SleepWindow(1380, 420)),
             clock = { 100_000L },
+            systemPkgs = SystemPackages(emptySet()),
         )
 
         val l = repo.refreshToday()

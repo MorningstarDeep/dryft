@@ -7,6 +7,23 @@
         tools:ignore="ProtectedPermissions" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 
+    <!--
+      Package visibility (Android 11+): to show real app names + icons (like Digital Wellbeing) for the
+      apps that appear in usage data, we must declare which packages we can see. Launchable + home apps
+      cover every user-facing app; without this, getApplicationInfo() fails and labels fall back to the
+      package tail (e.g. com.brave.browser → "Browser").
+    -->
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.LAUNCHER" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.HOME" />
+        </intent>
+    </queries>
+
     <application
         android:name=".DryftApplication"
         android:allowBackup="true"

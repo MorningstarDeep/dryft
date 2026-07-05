@@ -12,12 +12,10 @@ import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.preferredFrameRate
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import com.dryft.core.designsystem.circadian.CircadianAccent
-import com.dryft.core.designsystem.perf.FRAME_RATE_AMBIENT
 import com.dryft.core.designsystem.perf.QualityTier
 import com.dryft.core.designsystem.perf.rememberQualityTier
 import com.dryft.core.designsystem.theme.DryftColors
@@ -44,26 +42,35 @@ fun rememberCircadianAccentColor(minuteOfDay: Int): Color {
  * receding/cooling as you spend down). Drawn in the **draw phase** (`drawWithCache`/`onDrawBehind`) with
  * no per-frame loop; requests a LOW frame rate. [dim] (< 1) recedes it under [QualityTier.REDUCED].
  */
-fun Modifier.ambientGlow(accent: Color, remainingFraction: Float, dim: Float = 1f): Modifier =
+fun Modifier.ambientGlow(
+    accent: Color,
+    remainingFraction: Float,
+    dim: Float = 1f,
+    base: Color = DryftColors.Base,
+): Modifier =
     this
-        .preferredFrameRate(FRAME_RATE_AMBIENT)
+        // No preferredFrameRate here: adaptive-refresh switching flickers on some panels when animating
+        // content (the odometer/moving glow) shares the surface. Steady rate > micro-optimized rate.
         .drawWithCache {
             val fraction = remainingFraction.coerceIn(0f, 1f)
-            val center = Offset(size.width * 0.5f, size.height * 0.30f)
-            val radius = size.maxDimension * (0.55f + 0.45f * fraction)
-            val peak = (0.14f + 0.30f * fraction) * dim
+            // A restrained glow — a whisper of the accent from the top, not a wash. Scoped to the Today
+            // hero card (design-spec §4, revised): the glow sets atmosphere on the one surface that owns
+            // the balance, and [base] lets that card sit slightly elevated over the solid app background.
+            val center = Offset(size.width * 0.5f, size.height * 0.10f)
+            val radius = size.maxDimension * (0.70f + 0.45f * fraction)
+            val peak = (0.10f + 0.16f * fraction) * dim
             val brush = Brush.radialGradient(
                 colorStops = arrayOf(
                     0.0f to accent.copy(alpha = peak),
-                    0.55f to accent.copy(alpha = peak * 0.45f),
+                    0.45f to accent.copy(alpha = peak * 0.4f),
                     1.0f to Color.Transparent,
                 ),
                 center = center,
                 radius = radius,
             )
             onDrawBehind {
-                drawRect(DryftColors.Base) // true-dark OLED base
-                drawRect(brush)            // single glow pass, no stacked overdraw
+                drawRect(base)  // surface (Base app-wide, or an elevated card surface)
+                drawRect(brush) // single glow pass, no stacked overdraw
             }
         }
 

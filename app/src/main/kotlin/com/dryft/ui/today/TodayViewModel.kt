@@ -1,0 +1,474 @@
+package com.dryft.ui.today
+
+import android.content.Context
+import android.content.Intent
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.dryft.core.data.usage.AppInfoResolver
+import com.dryft.core.data.usage.UsageAccess
+import com.dryft.core.domain.model.BucketKind
+import com.dryft.core.domain.model.DayBucket
+import com.dryft.core.domain.model.DayLedger
+import com.dryft.core.domain.repo.LedgerRepository
+import com.dryft.core.domain.repo.SettingsRepository
+import com.dryft.core.domain.time.Clock
+import com.dryft.core.domain.time.DayBoundaries.Companion.MILLIS_PER_DAY
+import com.dryft.core.domain.today.Category
+import com.dryft.core.domain.today.atAGlance
+import com.dryft.core.domain.today.busiestHour
+import com.dryft.core.domain.today.sessionStats
+import com.dryft.core.domain.today.topAppsPerCategory
+import com.dryft.core.domain.today.todayHoldings
+import dagger.hilt.android.lifecycle.HiltViewModel
+import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+import java.time.LocalTime
+import java.util.Calendar
+import javax.inject.Inject
+
+/** A holding row ready to render — label + icon resolved off the main thread. */
+data class Holding(
+    val key: String,
+    val label: String,
+    val icon: ImageBitmap?,
+    val kind: BucketKind,
+    val seconds: Long,
+    val isTop: Boolean,
+    val brandColorArgb: Int? = null, // dominant colour of the app icon, for the "top app" card
+)
+
+/** The at-a-glance footer, labels resolved. */
+data class GlanceUi(
+    val biggestPurchaseLabel: String?,
+    val biggestPurchaseSeconds: Long,
+    val pickups: Int,
+    val quickChecks: Int,
+    val longestSessionLabel: String?,
+    val longestSessionSeconds: Long,
+)
+
+/** The day's rhythm — first/last real-app open, the busiest hour, the 24h activity tape. */
+data class RhythmUi(
+    val firstLabel: String?,
+    val firstIcon: ImageBitmap?,
+    val firstClock: String?,
+    val firstMinute: Int?, // minute-of-day of the first open (tints its clock in that hour's colour)
+    val lastLabel: String?,
+    val lastClock: String?,
+    val busiestHour: Int?, // 0..23
+    val busiestSeconds: Long,
+    val hourly: List<Long>,
+) {
+    companion object { val EMPTY = RhythmUi(null, null, null, null, null, null, null, 0, emptyList()) }
+}
+
+/** Session figures (real apps only): how many sits, the average sit, and the single longest. */
+data class SessionsUi(
+    val sessions: Int,
+    val averageSeconds: Long,
+    val longestLabel: String?,
+    val longestIcon: ImageBitmap?,
+    val longestBrandArgb: Int?,
+    val longestSeconds: Long,
+) {
+    companion object { val EMPTY = SessionsUi(0, 0, null, null, null, 0) }
+}
+
+/** Today's two registers + the doorway between them (the nightly seal). */
+enum class TodayMode { DAY, SEALING, NIGHT }
+
+/** An app inside a category card: label + icon + time. */
+data class CatApp(val label: String, val icon: ImageBitmap?, val seconds: Long)
+
+/** One chapter of the day's story (Morning/Afternoon/Evening/Night that actually happened). */
+data class ChapterUi(
+    val label: String,
+    val seconds: Long,
+    val topLabel: String?,
+    val topIcon: ImageBitmap?,
+    val topSeconds: Long,
+)
+
+/** One category: its total + its top apps (resolved), for the WHERE IT WENT category cards. */
+data class CategoryRowUi(
+    val category: Category,
+    val seconds: Long,
+    val topApps: List<CatApp>,
+)
+
+/**
+ * The slow-changing content (holdings, footer, name…). Deliberately excludes the per-second countdown —
+ * that lives in [TodayViewModel.remainingSeconds] so the ticking odometer recomposes alone and the rest
+ * of the screen stays still (the fix for the periodic full-screen flash — Android state-hoisting guidance).
+ */
+data class TodayContent(
+    val granted: Boolean,
+    val spentSeconds: Long,
+    val holdings: List<Holding>,
+    val glance: GlanceUi,
+    val isFirstDay: Boolean,
+    val loaded: Boolean,
+    val dayStartMs: Long,
+    val userName: String,
+    val categories: List<CategoryRowUi>,
+    val homeSeconds: Long,
+    /** Non-launchable usage (share sheet, Play services, OEM tools) — one expandable ledger group. */
+    val misc: List<Holding>,
+    val rhythm: RhythmUi,
+    val sessions: SessionsUi,
+    // The day-story beats:
+    val chapters: List<ChapterUi>,
+    val bestBreakClock: String?,
+    val bestBreakSeconds: Long,
+    val switches: Int,
+    val awakePct: Int, // spent ÷ awake, percent
+)
+
+/**
+ * Everything that changes only on a ledger refresh — icon resolution happens here, never per tick.
+ * Deliberately excludes the ledger's ever-incrementing `elapsedSeconds` so two refreshes over an
+ * unchanged usage window compare **equal** and [distinctUntilChanged] suppresses the re-render.
+ */
+private data class Snapshot(
+    val loaded: Boolean,
+    val dayStartMs: Long,
+    val holdings: List<Holding>,
+    val glance: GlanceUi,
+    val spentSeconds: Long,
+    val categories: List<CategoryRowUi>,
+    val homeSeconds: Long,
+    val misc: List<Holding>,
+    val rhythm: RhythmUi,
+    val sessions: SessionsUi,
+    val chapters: List<ChapterUi>,
+    val bestBreakClock: String?,
+    val bestBreakSeconds: Long,
+    val switches: Int,
+    val awakePct: Int,
+) {
+    companion object {
+        val EMPTY = Snapshot(
+            false, 0L, emptyList(), GlanceUi(null, 0, 0, 0, null, 0), 0, emptyList(), 0, emptyList(),
+            RhythmUi.EMPTY, SessionsUi.EMPTY, emptyList(), null, 0, 0, 0,
+        )
+    }
+}
+
+/**
+ * Today's live state (design-spec §4). The countdown is **clock-only** (ticks every second, shows
+ * instantly before the ledger loads); holdings/footer come from the self-healing ledger, refreshed on
+ * resume and every ~15s while the screen is subscribed (ADR-0009 — no service; the loop dies with the
+ * screen). Icon/label resolution runs off the main thread so per-second ticks stay cheap.
+ */
+@HiltViewModel
+class TodayViewModel @Inject constructor(
+    @param:ApplicationContext private val app: Context,
+    private val repo: LedgerRepository,
+    private val clock: Clock,
+    private val resolver: AppInfoResolver,
+    private val settings: SettingsRepository,
+) : ViewModel() {
+
+    private val granted = MutableStateFlow(UsageAccess.isGranted(app))
+
+    private val installMs: Long = runCatching {
+        app.packageManager.getPackageInfo(app.packageName, 0).firstInstallTime
+    }.getOrDefault(0L)
+
+    // Home/launcher packages (usually one, sometimes a few OEM variants) — relabeled, not shown by name.
+    private val launcherPkgs: Set<String> = runCatching {
+        val home = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
+        app.packageManager.queryIntentActivities(home, 0).map { it.activityInfo.packageName }.toSet()
+    }.getOrDefault(emptySet())
+
+    // Apps a user can actually open (they have a launcher icon). Usage from anything else — share sheet,
+    // Play services surfaces, OEM "app manager" — is real screen time but not a merchant the user chose:
+    // it groups under "Miscellaneous" in the ledger (tap to expand).
+    private val launchablePkgs: Set<String> = runCatching {
+        val main = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+        app.packageManager.queryIntentActivities(main, 0).map { it.activityInfo.packageName }.toSet()
+    }.getOrDefault(emptySet())
+
+    // Subscription-bound periodic refresh: only alive while Today is collected (frugal, foreground-only).
+    private val autoRefresh = flow {
+        while (true) {
+            if (granted.value) runCatching { repo.refreshToday() }
+            emit(Unit)
+            delay(30_000)
+        }
+    }.flowOn(Dispatchers.IO)
+
+    private val snapshot = repo.todayLedger()
+        .map { buildSnapshot(it) }
+        .distinctUntilChanged() // unchanged usage → no re-emit → no periodic re-render
+        .flowOn(Dispatchers.Default)
+
+    /** Slow-changing content — recomposes only on real change (icons resolved off-main, deduped). */
+    val content: StateFlow<TodayContent> =
+        combine(snapshot, granted, settings.userName, autoRefresh) { snap, isGranted, name, _ ->
+            TodayContent(
+                granted = isGranted,
+                spentSeconds = snap.spentSeconds,
+                holdings = snap.holdings,
+                glance = snap.glance,
+                isFirstDay = snap.loaded && installMs >= snap.dayStartMs,
+                loaded = snap.loaded,
+                dayStartMs = snap.dayStartMs,
+                userName = name,
+                categories = snap.categories,
+                homeSeconds = snap.homeSeconds,
+                misc = snap.misc,
+                rhythm = snap.rhythm,
+                sessions = snap.sessions,
+                chapters = snap.chapters,
+                bestBreakClock = snap.bestBreakClock,
+                bestBreakSeconds = snap.bestBreakSeconds,
+                switches = snap.switches,
+                awakePct = snap.awakePct,
+            )
+        }.distinctUntilChanged().stateIn(
+            viewModelScope,
+            SharingStarted.WhileSubscribed(5_000),
+            TodayContent(
+                granted.value, 0, emptyList(), Snapshot.EMPTY.glance, false, false, 0L, "",
+                emptyList(), 0, emptyList(), RhythmUi.EMPTY, SessionsUi.EMPTY, emptyList(), null, 0, 0, 0,
+            ),
+        )
+
+    /** Seconds left in the local day (clock-derived) — a calm, non-ticking figure, refreshed with content. */
+    fun remainingSecondsNow(dayStartMs: Long, loaded: Boolean): Long {
+        val now = clock.nowMs()
+        val dayStart = if (loaded) dayStartMs else localDayStartMs(now)
+        return ((dayStart + MILLIS_PER_DAY - now) / 1000L).coerceAtLeast(0L)
+    }
+
+    // ——— The nightly seal (design-direction-2026-07-seal): Day → Sealing (once) → Night ———
+
+    private val minuteTick = flow { while (true) { emit(Unit); delay(60_000) } }
+
+    /** Current minute-of-day, minute resolution — drives the mode flip and the teaser countdown. */
+    val minuteOfDay: StateFlow<Int> =
+        minuteTick.map { LocalTime.now().let { t -> t.hour * 60 + t.minute } }
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), LocalTime.now().let { it.hour * 60 + it.minute })
+
+    // Dev preview (Profile → Developer): walk the seal + statement now, WITHOUT consuming the real one.
+    private val preview = MutableStateFlow(false)
+    private val previewSealed = MutableStateFlow(false)
+
+    fun setPreview(active: Boolean) {
+        preview.value = active
+        if (!active) previewSealed.value = false // next preview replays the ritual
+    }
+
+    /** Day = lean live view · Sealing = the ritual is owed · Night = the sealed statement. */
+    val mode: StateFlow<TodayMode> =
+        combine(content, settings.lastSealDay, minuteOfDay, preview, previewSealed) { c, sealDay, minute, prev, prevSealed ->
+            when {
+                prev -> if (prevSealed) TodayMode.NIGHT else TodayMode.SEALING
+                minute < SEAL_MINUTE -> TodayMode.DAY
+                else -> {
+                    val dayStart = if (c.loaded) c.dayStartMs else localDayStartMs(clock.nowMs())
+                    if (sealDay == dayStart) TodayMode.NIGHT else TodayMode.SEALING
+                }
+            }
+        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), TodayMode.DAY)
+
+    /** The ritual finished (or was skipped). Real seal persists; a preview seal only lasts the session. */
+    fun sealDone() {
+        if (preview.value) {
+            previewSealed.value = true
+            return
+        }
+        val dayStart = content.value.dayStartMs.takeIf { it > 0 } ?: localDayStartMs(clock.nowMs())
+        viewModelScope.launch { settings.setLastSealDay(dayStart) }
+    }
+
+    companion object {
+        /** Reveal time — 23:00 local (design seal §5.1; user-settable later). */
+        const val SEAL_MINUTE = 23 * 60
+    }
+
+    private var lastGreeting: String? = null
+    private val greetingRoll = MutableStateFlow(0L)
+
+    /**
+     * A witty, always-personalised greeting. It changes **only when the app comes to the foreground**
+     * ([rollGreeting], driven by ProcessLifecycleOwner) — never on tab switches, scrolling, or ticks — and
+     * uses the latest name as it loads. Never the same line twice in a row.
+     */
+    val greeting: StateFlow<String> =
+        combine(greetingRoll, settings.userName) { roll, name ->
+            if (roll == 0L) ""
+            else pickGreeting(LocalTime.now().hour, content.value.spentSeconds, name.trim(), exclude = lastGreeting)
+                .also { lastGreeting = it }
+        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), "")
+
+    /** Called when the app enters the foreground — rolls a fresh greeting (kept out of the per-resume path). */
+    fun rollGreeting() {
+        greetingRoll.value++
+    }
+
+    /** Re-check permission (e.g. returning from Settings) and self-heal today's ledger. Called on resume. */
+    fun refresh() {
+        granted.value = UsageAccess.isGranted(app)
+        if (granted.value) {
+            viewModelScope.launch(Dispatchers.IO) { runCatching { repo.refreshToday() } }
+        }
+    }
+
+    private fun isSystemPkg(pkg: String?): Boolean =
+        pkg != null && (pkg in launcherPkgs || pkg == "com.android.systemui" || pkg.endsWith(".systemui"))
+
+    /** Average the icon's opaque, non-greyscale pixels → the app's "brand" colour (off-main; cheap). */
+    private fun dominantColorArgb(bmp: ImageBitmap?): Int? {
+        if (bmp == null) return null
+        return runCatching {
+            val buf = IntArray(bmp.width * bmp.height)
+            bmp.readPixels(buf)
+            var r = 0L; var g = 0L; var b = 0L; var n = 0L
+            for (p in buf) {
+                if (((p ushr 24) and 0xFF) < 128) continue // transparent
+                val rr = (p ushr 16) and 0xFF; val gg = (p ushr 8) and 0xFF; val bb = p and 0xFF
+                val mx = maxOf(rr, gg, bb); val mn = minOf(rr, gg, bb)
+                if (mx - mn < 24 && (mx > 225 || mx < 45)) continue // skip near-white/near-black greys
+                r += rr; g += gg; b += bb; n++
+            }
+            if (n == 0L) return@runCatching null
+            (0xFF shl 24) or (((r / n).toInt()) shl 16) or (((g / n).toInt()) shl 8) or ((b / n).toInt())
+        }.getOrNull()
+    }
+
+    private fun buildSnapshot(ledger: DayLedger): Snapshot {
+        // Home screen + System UI are not "apps" (product-spec §3) — keep them out of the ledger, the
+        // cards, and the spent-time total. This is the main reason Dryft read higher than Digital Wellbeing.
+        val allHoldings = todayHoldings(ledger)
+        val ordered = allHoldings.filterNot { it.kind == BucketKind.APP && isSystemPkg(it.key) }
+        val homeSeconds = allHoldings.filter { it.kind == BucketKind.APP && it.key in launcherPkgs }.sumOf { it.seconds }
+        // Real merchants (launchable apps) vs "Miscellaneous" (share sheet, Play services, OEM tools…).
+        val (main, miscBuckets) = ordered.partition {
+            it.kind != BucketKind.APP || it.key == null || it.key in launchablePkgs
+        }
+        fun toHolding(b: DayBucket, isTop: Boolean): Holding {
+            val (label, icon) = resolveHolding(b)
+            return Holding(
+                key = b.key ?: b.kind.name.lowercase(),
+                label = label,
+                icon = icon,
+                kind = b.kind,
+                seconds = b.seconds,
+                isTop = isTop,
+                brandColorArgb = if (b.kind == BucketKind.APP) dominantColorArgb(icon) else null,
+            )
+        }
+        val holdings = main.mapIndexed { i, b -> toHolding(b, isTop = i == 0 && b.seconds > 0) }
+        val misc = miscBuckets.map { toHolding(it, isTop = false) }
+        val g = atAGlance(ledger)
+        val glance = GlanceUi(
+            biggestPurchaseLabel = g.biggestPurchaseKey?.let { resolver.resolve(it).label },
+            biggestPurchaseSeconds = g.biggestPurchaseSeconds,
+            pickups = g.pickups,
+            quickChecks = g.quickChecks,
+            longestSessionLabel = g.longestSessionKey?.let { resolver.resolve(it).label },
+            longestSessionSeconds = g.longestSessionSeconds,
+        )
+        val spent = ordered.filter { it.kind == BucketKind.APP }.sumOf { it.seconds } // apps only (no home/system)
+        val appPairs = ordered.filter { it.kind == BucketKind.APP }.mapNotNull { b -> b.key?.let { it to b.seconds } }
+        // WHERE IT WENT: each category + its top apps fully resolved (label + icon) for the category cards.
+        val categories = topAppsPerCategory(appPairs, topN = 3).map { (tally, apps) ->
+            CategoryRowUi(
+                tally.category,
+                tally.seconds,
+                apps.map { (pkg, sec) -> resolver.resolve(pkg).let { CatApp(it.label, it.icon, sec) } },
+            )
+        }
+        // THE DAY'S RHYTHM: first/last real-app open + the 24h activity tape.
+        val rhythm = RhythmUi(
+            firstLabel = ledger.firstOpen?.pkg?.let { resolver.resolve(it).label },
+            firstIcon = ledger.firstOpen?.pkg?.let { resolver.resolve(it).icon },
+            firstClock = ledger.firstOpen?.timestampMs?.let(::clockLabel),
+            firstMinute = ledger.firstOpen?.timestampMs?.let { ms ->
+                java.time.Instant.ofEpochMilli(ms).atZone(java.time.ZoneId.systemDefault())
+                    .toLocalTime().let { it.hour * 60 + it.minute }
+            },
+            lastLabel = ledger.lastOpen?.pkg?.let { resolver.resolve(it).label },
+            lastClock = ledger.lastOpen?.timestampMs?.let(::clockLabel),
+            busiestHour = busiestHour(ledger.hourlySeconds),
+            busiestSeconds = ledger.hourlySeconds.maxOrNull() ?: 0,
+            hourly = ledger.hourlySeconds,
+        )
+        // SESSIONS over real, launchable apps only (a Play-services "session" isn't a sit-down).
+        val stats = sessionStats(
+            ledger.copy(merchants = ledger.merchants.filter { it.pkg in launchablePkgs && !isSystemPkg(it.pkg) }),
+        )
+        val sessions = SessionsUi(
+            sessions = stats.sessions,
+            averageSeconds = stats.averageSeconds,
+            longestLabel = stats.longestPkg?.let { resolver.resolve(it).label },
+            longestIcon = stats.longestPkg?.let { resolver.resolve(it).icon },
+            longestBrandArgb = stats.longestPkg?.let { pkg -> holdings.firstOrNull { it.key == pkg }?.brandColorArgb },
+            longestSeconds = stats.longestSeconds,
+        )
+        // The day-story beats: chapters that actually happened, the best break, ping-pong, awake share.
+        val chapters = ledger.parts.filter { it.seconds > 0 }.map { p ->
+            val info = p.topPkg?.let { resolver.resolve(it) }
+            ChapterUi(p.part.label, p.seconds, info?.label, info?.icon, p.topSeconds)
+        }
+        val sleepSec = ledger.buckets.firstOrNull { it.kind == BucketKind.SLEEP }?.seconds ?: 0
+        val awake = (ledger.elapsedSeconds - sleepSec).coerceAtLeast(1)
+        return Snapshot(
+            loaded = true, dayStartMs = ledger.dayStartMs, holdings = holdings, glance = glance,
+            spentSeconds = spent, categories = categories, homeSeconds = homeSeconds, misc = misc,
+            rhythm = rhythm, sessions = sessions,
+            chapters = chapters,
+            bestBreakClock = ledger.bestBreak?.startMs?.let(::clockLabel),
+            bestBreakSeconds = ledger.bestBreak?.seconds ?: 0,
+            switches = ledger.rapidSwitches,
+            awakePct = (spent * 100 / awake).toInt().coerceIn(0, 100),
+        )
+    }
+
+    private fun resolveHolding(b: DayBucket): Pair<String, ImageBitmap?> = when (b.kind) {
+        BucketKind.APP -> {
+            val pkg = b.key
+            when {
+                pkg == null -> "App" to null
+                // Launcher / system UI aren't merchants (product-spec §3) — plain, honest names.
+                pkg in launcherPkgs -> "Home screen" to null
+                pkg == "com.android.systemui" || pkg.endsWith(".systemui") -> "System" to null
+                else -> resolver.resolve(pkg).let { it.label to it.icon }
+            }
+        }
+        BucketKind.SLEEP -> "Sleep" to null
+        BucketKind.OFFLINE -> "Offline" to null
+    }
+
+    /** Epoch ms → local "7:12 am" style clock label. */
+    private fun clockLabel(ms: Long): String =
+        java.time.Instant.ofEpochMilli(ms).atZone(java.time.ZoneId.systemDefault())
+            .format(java.time.format.DateTimeFormatter.ofPattern("h:mm a"))
+
+    // ponytail: device-local midnight via Calendar mirrors DayBoundaries closely enough for the countdown;
+    // the ledger itself uses the DST-aware offset from the source.
+    private fun localDayStartMs(now: Long): Long {
+        val c = Calendar.getInstance().apply {
+            timeInMillis = now
+            set(Calendar.HOUR_OF_DAY, 0)
+            set(Calendar.MINUTE, 0)
+            set(Calendar.SECOND, 0)
+            set(Calendar.MILLISECOND, 0)
+        }
+        return c.timeInMillis
+    }
+}

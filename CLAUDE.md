@@ -1,6 +1,6 @@
 # Dryft — Project Guide (read first)
 
-Dryft reframes phone usage as money — **"86,400 Rifts/day, one per second"** — to make time-spending visible and gamified WITHOUT guilt. Awareness-first, no-loss, never moralizes about apps.
+Dryft is a **bank statement for your day** — it reframes phone time with banking language (merchants, transactions, statement, "spent"), denominated in **time itself (hours & minutes)**, to make time-spending visible WITHOUT guilt. Awareness-first, no-loss, never moralizes about apps. *(The "Rifts"/seconds currency was **retired 2026-07-02 — ADR-0012**; time is the unit. "86,400 seconds / 24 hours" survives only as an optional onboarding reveal, not the everyday unit.)*
 
 ## Single sources of truth — do NOT create duplicate specs
 - **Product / logic:** `docs/product-spec.md`

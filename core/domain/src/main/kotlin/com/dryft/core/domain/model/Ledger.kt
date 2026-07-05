@@ -30,6 +30,9 @@ data class MerchantTally(
     val quickCheckCount: Int,
 )
 
+/** A moment an app came to the foreground (first/last open of the day). */
+data class AppMoment(val pkg: String, val timestampMs: Long)
+
 data class DayLedger(
     val dayStartMs: Long,
     val elapsedSeconds: Long,
@@ -37,6 +40,25 @@ data class DayLedger(
     val merchants: List<MerchantTally>,
     val pickups: Int,
     val quickChecks: Int,
+    // Day-rhythm insights (defaults keep old fakes/tests valid):
+    val firstOpen: AppMoment? = null,
+    val lastOpen: AppMoment? = null,
+    /** Foreground seconds per hour-of-day — 24 entries (empty when not computed). */
+    val hourlySeconds: List<Long> = emptyList(),
+    // Day-story chapters + singular moments (v3):
+    val parts: List<com.dryft.core.domain.today.PartTally> = emptyList(),
+    val bestBreak: com.dryft.core.domain.today.PhoneBreak? = null,
+    val rapidSwitches: Int = 0,
+    // The day-facts pass (v4 — docs/plans/2026-07-05-day-facts-catalog.md):
+    val doorman: com.dryft.core.domain.today.Doorman? = null,
+    val lastOpenDurSec: Long = 0,
+    /** Minute-of-day of every pickup — the barcode's ticks. */
+    val pickupMinutes: List<Int> = emptyList(),
+    val pulse: com.dryft.core.domain.today.PickupPulse? = null,
+    val escalations: Int = 0,
+    val loyalty: com.dryft.core.domain.today.LoyaltyStreak? = null,
+    val screenStreakSec: Long = 0,
+    val medianSitSec: Long = 0,
 )
 
 /** Declared sleep window as local minutes-of-day (e.g. 1380 = 23:00, 420 = 07:00). */

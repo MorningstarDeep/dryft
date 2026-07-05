@@ -16,6 +16,14 @@ interface UsageEventSource {
 interface SettingsRepository {
     val sleepWindow: Flow<SleepWindow>
     suspend fun setSleepWindow(w: SleepWindow)
+
+    /** Optional display name for the greeting — local-only, user-set (empty until they enter one). */
+    val userName: Flow<String>
+    suspend fun setUserName(name: String)
+
+    /** Day-start (ms) of the last day whose seal ritual has played — the nightly reveal fires once. */
+    val lastSealDay: Flow<Long>
+    suspend fun setLastSealDay(dayStartMs: Long)
 }
 
 interface LedgerRepository {
@@ -24,4 +32,7 @@ interface LedgerRepository {
 
     /** Emits the cached ledger; live balance/elapsed is derived via the clock in the use case. */
     fun todayLedger(): Flow<DayLedger>
+
+    /** Emits any cached day's ledger (yesterday's sealed statement, the archive later). */
+    fun ledger(dayStartMs: Long): Flow<DayLedger>
 }

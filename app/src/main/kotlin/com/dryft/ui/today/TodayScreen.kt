@@ -1,0 +1,1545 @@
+package com.dryft.ui.today
+
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.dryft.core.designsystem.circadian.CircadianAccent
+import com.dryft.core.designsystem.component.DrainBar
+import com.dryft.core.designsystem.icon.DryftIcon
+import com.dryft.core.designsystem.motion.PostingRow
+import com.dryft.core.designsystem.motion.StaggeredReveal
+import com.dryft.core.designsystem.motion.rememberHapticTick
+import com.dryft.core.designsystem.motion.rememberReducedMotion
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import com.dryft.core.designsystem.theme.DryftColors
+import com.dryft.core.designsystem.theme.LocalCircadianAccent
+import com.dryft.core.designsystem.theme.SpaceGroteskFamily
+import com.dryft.core.domain.model.BucketKind
+import com.dryft.core.domain.today.Category
+import com.dryft.core.domain.today.CategoryTally
+import com.dryft.core.domain.today.humanBracket
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
+
+/**
+ * Today — the live day (design-spec §4, revised with founder direction): a rotating dry-wit greeting, a
+ * **rich, fully-colored hero card** whose circadian glow **slowly drifts**, four day cards (top app ·
+ * Sleep · Offline · least-used), then a ledger of on-screen transactions. The per-second countdown is a
+ * separate stream so only the odometer/drain recompose — the rest of the screen stays perfectly still.
+ */
+@Composable
+fun TodayScreen(
+    content: TodayContent,
+    remaining: Long,
+    greeting: String,
+    mode: TodayMode,
+    minuteOfDay: Int,
+    onSealDone: () -> Unit,
+    onOpenProfile: () -> Unit,
+    onGrant: () -> Unit,
+) {
+    if (!content.granted) {
+        PermissionPrompt(onGrant)
+        return
+    }
+
+    // The seal ritual — the doorway between the day register and the statement (plays once per day).
+    if (mode == TodayMode.SEALING && content.loaded) {
+        SealingRitual(spentSeconds = content.spentSeconds, onDone = onSealDone)
+        return
+    }
+
+    val accent = LocalCircadianAccent.current
+    val appHoldings = content.holdings.filter { it.kind == BucketKind.APP }
+    val topApp = appHoldings.firstOrNull()
+    val leastApp = if (appHoldings.size >= 2) appHoldings.last() else null
+    val sleep = content.holdings.firstOrNull { it.kind == BucketKind.SLEEP }
+    val offline = content.holdings.firstOrNull { it.kind == BucketKind.OFFLINE }
+
+    val seen = remember { mutableStateOf(emptySet<String>()) }
+    var firstLoad by remember { mutableStateOf(true) }
+    var ledgerExpanded by remember { mutableStateOf(false) }
+
+    // A new day gets a fresh story — reveals replay tomorrow, never today.
+    if (content.dayStartMs > 0 && storySeenDay != content.dayStartMs) {
+        storySeenDay = content.dayStartMs
+        storySeen.value = emptySet()
+    }
+    LaunchedEffect(appHoldings) {
+        if (appHoldings.isNotEmpty()) {
+            seen.value = seen.value + appHoldings.map { it.key }
+            firstLoad = false
+        }
+    }
+
+    val listState = rememberLazyListState()
+    // Night mode is the statement's register: the same page, wider air (one beat at a time).
+    val night = mode == TodayMode.NIGHT
+    val shownGreeting = if (night) remember(content.userName) { nightGreeting(content.userName) } else greeting
+
+    LazyColumn(
+        Modifier.fillMaxSize(),
+        state = listState,
+        contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 0.dp, bottom = 128.dp),
+        verticalArrangement = Arrangement.spacedBy(if (night) 40.dp else 22.dp),
+    ) {
+        item {
+            Column {
+                TopBar(onOpenProfile)
+                StaggeredReveal(index = 0) {
+                    Text(
+                        greetingAnnotated(shownGreeting, content.userName, accent),
+                        style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.SemiBold),
+                        modifier = Modifier.padding(top = 2.dp, bottom = 2.dp),
+                    )
+                }
+            }
+        }
+        if (!night) {
+            // DAY MODE — the teller window (seal design §2): balance, the top cards, the raw receipts,
+            // and the hook to 11 PM. The story itself works nights.
+            item { Reveal("hero") { HeroCard(content, remaining) } }
+            if (topApp != null) item { Reveal("top") { TopAppCard(topApp, content.spentSeconds) } }
+            if (leastApp != null) item { Reveal("least") { LeastAppCard(leastApp) } }
+            item { Reveal("offphone") { OffPhoneCard(sleep, offline) } }
+            if (content.homeSeconds >= 15 * 60) item { Reveal("home") { HomeScreenCard(content.homeSeconds) } }
+            item {
+                TransactionsCard(
+                    appHoldings = appHoldings,
+                    misc = content.misc,
+                    loaded = content.loaded,
+                    expanded = ledgerExpanded,
+                    firstLoad = firstLoad,
+                    seen = seen.value,
+                    onToggle = { ledgerExpanded = !ledgerExpanded },
+                )
+            }
+            item { TeaserRow(content.isFirstDay, minuteOfDay) }
+        } else {
+            // NIGHT — ACT I: the sealed statement's head.
+            item { Reveal("nhero") { NightHeroCard(content) } }
+            if (content.loaded && content.spentSeconds > 0) {
+                item { Reveal("hinge") { NarrationLine(remember(content.spentSeconds / 1800) { hingeLine(content.spentSeconds) }) } }
+            }
+        }
+
+        // ACT II — THE DAY, IN ORDER: the chronicle, chapter by chapter, moments interleaved.
+        val smallHoursSec = content.rhythm.hourly.take(5).sum()
+        val busiestPart = content.rhythm.busiestHour?.let { h ->
+            when (h) { in 5..11 -> "Morning"; in 12..16 -> "Afternoon"; in 17..20 -> "Evening"; else -> "Night" }
+        }
+        if (night && content.chapters.isNotEmpty()) {
+            item(key = "plate2") {
+                Spacer(Modifier.height(24.dp))
+                ActPlate(
+                    title = "THE DAY,\nIN ORDER",
+                    kicker = remember { listOf("it started before coffee.", "from the first open to the last.", "the chronicle, hour by hour.").random() },
+                    color = Color(CircadianAccent.accentAt((content.rhythm.firstMinute ?: 420)).toInt()),
+                    ghost = content.rhythm.firstClock?.substringBefore(" ") ?: "24h",
+                    listState = listState,
+                    itemKey = "plate2",
+                )
+            }
+            if (content.rhythm.firstLabel != null && content.rhythm.firstClock != null) {
+                item {
+                    Reveal("first") {
+                        FirstOpenCard(
+                            content.rhythm.firstLabel!!,
+                            content.rhythm.firstIcon,
+                            content.rhythm.firstClock!!,
+                            content.rhythm.firstMinute,
+                        )
+                    }
+                }
+            }
+            if (smallHoursSec >= 10 * 60) {
+                item {
+                    Reveal("small") {
+                        StampCard(
+                            "THE SMALL HOURS",
+                            humanBracket(smallHoursSec),
+                            remember { smallHoursCaption(humanBracket(smallHoursSec)) },
+                            alignEnd = true,
+                        )
+                    }
+                }
+            }
+            content.chapters.forEach { ch ->
+                item(key = "ch-${ch.label}") { Reveal("ch-${ch.label}") { ChapterCard(ch) } }
+                // The expensive hour lands right after the chapter it happened in.
+                if (busiestPart == ch.label && content.rhythm.busiestSeconds >= 45 * 60) {
+                    item(key = "busy-${ch.label}") {
+                        Reveal("busy") {
+                            StampCard(
+                                "THE EXPENSIVE HOUR",
+                                hourRange(content.rhythm.busiestHour!!),
+                                remember {
+                                    expensiveHourCaption(hourRange(content.rhythm.busiestHour!!), humanBracket(content.rhythm.busiestSeconds))
+                                },
+                                alignEnd = false,
+                            )
+                        }
+                    }
+                }
+            }
+            if (content.bestBreakSeconds >= 45 * 60) {
+                item {
+                    Reveal("break") {
+                        StampCard(
+                            "BEST BREAK",
+                            humanBracket(content.bestBreakSeconds),
+                            remember(content.bestBreakSeconds / 600) {
+                                breakDataCaption(content.bestBreakClock, humanBracket(content.bestBreakSeconds))
+                            },
+                            alignEnd = true,
+                            figureColor = DryftColors.SealGold, // the day's earned rest, in the record colour
+                        )
+                    }
+                }
+            }
+            if (content.rhythm.hourly.isNotEmpty()) item { Reveal("tape") { TapeCard(content.rhythm) } }
+        }
+
+        // ACT III — HOW IT WAS SPENT: the patterns, one stamp at a time (night only).
+        val quick = content.glance.quickChecks
+        val showReflex = night && (quick >= 15 || (content.glance.pickups > 0 && quick * 100 / content.glance.pickups >= 30))
+        if (night && content.spentSeconds > 0) {
+            item(key = "plate3") {
+                Spacer(Modifier.height(24.dp))
+                ActPlate(
+                    title = "HOW IT\nWAS SPENT",
+                    kicker = remember { listOf("the patterns behind the hours.", "the accountant steps back.", "habits, itemized.").random() },
+                    color = Color(CircadianAccent.accentAt((content.rhythm.busiestHour ?: 20) * 60).toInt()),
+                    ghost = content.sessions.sessions.toString(),
+                    listState = listState,
+                    itemKey = "plate3",
+                )
+            }
+            // Re-homed for the statement: the biggest holding + the lobby take their narrative seats.
+            item { Reveal("offphone-n") { OffPhoneCard(sleep, offline) } }
+            if (content.homeSeconds >= 15 * 60) item { Reveal("home-n") { HomeScreenCard(content.homeSeconds) } }
+        }
+        if (night && content.sessions.sessions >= 5) {
+            item {
+                Reveal("sits") {
+                    StampCard(
+                        "SITTINGS",
+                        content.sessions.sessions.toString(),
+                        remember { sittingsCaption(content.sessions.sessions, humanBracket(content.sessions.averageSeconds)) },
+                        alignEnd = false,
+                    )
+                }
+            }
+        }
+        if (night && content.sessions.longestSeconds >= 25 * 60 && content.sessions.longestLabel != null) {
+            item { Reveal("longsit") { LongSitCard(content.sessions) } }
+        }
+        if (showReflex) {
+            item {
+                Reveal("reflex") {
+                    StampCard(
+                        "REFLEX CHECKS",
+                        quick.toString(),
+                        remember { reflexCaption(quick, content.glance.pickups) },
+                        alignEnd = false,
+                    )
+                }
+            }
+        }
+        if (night && content.switches > 10) {
+            item {
+                Reveal("pingpong") {
+                    StampCard(
+                        "APP PING-PONG",
+                        content.switches.toString(),
+                        remember { pingPongDataCaption(content.switches) },
+                        alignEnd = true,
+                    )
+                }
+            }
+        }
+        if (night && content.loaded && content.spentSeconds > 0) item { Reveal("verdict") { VerdictCard(content.awakePct) } }
+
+        // ACT IV — THE STATEMENT: the headliner, the allocation, the receipts, the sign-off (night only).
+        if (night) {
+            item(key = "plate4") {
+                Spacer(Modifier.height(24.dp))
+                ActPlate(
+                    title = "THE\nSTATEMENT",
+                    kicker = remember { listOf("where it all went, signed.", "the closing pages.", "read, then rest.").random() },
+                    color = accent, // the live night accent — the statement act in Dryft's own colour
+                    ghost = humanBracket(content.spentSeconds),
+                    listState = listState,
+                    itemKey = "plate4",
+                )
+            }
+            // The headliner — the day's top merchant, held for the climax (Wrapped holds top-artist too).
+            if (topApp != null) {
+                item { Reveal("headline-n") { NarrationLine(remember { "Every day has a headliner." }) } }
+                item { Reveal("headliner") { TopAppCard(topApp, content.spentSeconds) } }
+            }
+            if (leastApp != null) item { Reveal("otherend") { LeastAppCard(leastApp) } }
+            if (content.categories.isNotEmpty()) {
+                item { Reveal("alloc-n") { NarrationLine(remember { allocationCaption() }) } }
+                item { Reveal("cats") { CategoriesSection(content.categories) } }
+            }
+            item { Reveal("rec-n") { NarrationLine(remember { receiptsCaption() }) } }
+            item {
+                Reveal("txn") {
+                    TransactionsCard(
+                        appHoldings = appHoldings,
+                        misc = content.misc,
+                        loaded = content.loaded,
+                        expanded = ledgerExpanded,
+                        firstLoad = firstLoad,
+                        seen = seen.value,
+                        onToggle = { ledgerExpanded = !ledgerExpanded },
+                    )
+                }
+            }
+            item { Reveal("closer") { CloserCard(content.userName) } }
+        }
+    }
+}
+
+// Beats that have already told their story — reveals/count-ups fire ONCE (page-turns, not fidgets).
+// Process-lifetime; resets when the day rolls over. ponytail: file-private singleton, one screen owns it.
+private val storySeen = androidx.compose.runtime.mutableStateOf(setOf<String>())
+private var storySeenDay = 0L
+
+/**
+ * Scroll-entry reveal, once per beat: the first time a beat scrolls into view it rises in (and its
+ * numbers count up); scrolling away and back never replays.
+ */
+@Composable
+private fun Reveal(key: String, content: @Composable () -> Unit) {
+    val already = remember { key in storySeen.value }
+    LaunchedEffect(Unit) { storySeen.value = storySeen.value + key }
+    if (already) content() else StaggeredReveal(index = 0, content = content)
+}
+
+@Composable
+private fun TopBar(onOpenProfile: () -> Unit) {
+    val accent = LocalCircadianAccent.current
+    Box(Modifier.fillMaxWidth().statusBarsPadding().padding(top = 8.dp, bottom = 2.dp)) {
+        Text(
+            "DRYFT",
+            style = MaterialTheme.typography.labelLarge.copy(
+                fontFamily = SpaceGroteskFamily,
+                fontWeight = FontWeight.Medium,
+                letterSpacing = 3.sp,
+            ),
+            color = DryftColors.TextMedium,
+            modifier = Modifier.align(Alignment.Center),
+        )
+        DryftIcon(
+            icon = DryftIcon.Avatar,
+            contentDescription = "Profile",
+            tint = accent, // follows the circadian rhythm (founder call — overrides the static-indigo rationing)
+            size = 30.dp,
+            modifier = Modifier.align(Alignment.CenterEnd).clickable(onClick = onOpenProfile),
+        )
+    }
+}
+
+@Composable
+private fun HeroCard(content: TodayContent, remaining: Long) {
+    val accent = LocalCircadianAccent.current
+    val date = remember { LocalDate.now().format(DateTimeFormatter.ofPattern("EEEE, d MMM")) }
+    val shape = RoundedCornerShape(30.dp)
+    // The one vivid card — the day's SPEND in time (ADR-0012), on frosted glass, with left-today + the
+    // day-drain integrated. Near-black ink (the frosted accent stays light).
+    val ink = Color(0xFF0C0D12)
+    val caption = remember(spentBand(content.spentSeconds)) { spentCaption(content.spentSeconds) }
+    val fraction = (remaining.toFloat() / 86_400f).coerceIn(0f, 1f)
+    Column(
+        Modifier.fillMaxWidth().frostedGlass(accent, shape).padding(24.dp),
+    ) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text(date.uppercase(), style = MaterialTheme.typography.labelMedium, color = ink.copy(alpha = 0.7f))
+            Spacer(Modifier.weight(1f))
+            if (content.isFirstDay) PillOn(ink, "DAY 1 · PARTIAL")
+        }
+        Spacer(Modifier.height(24.dp))
+        Text("SPENT TODAY", style = MaterialTheme.typography.labelSmall, color = ink.copy(alpha = 0.65f))
+        Spacer(Modifier.height(6.dp))
+        Text(
+            humanBracket(content.spentSeconds),
+            style = MaterialTheme.typography.displayLarge.copy(fontWeight = FontWeight.SemiBold),
+            color = ink,
+        )
+        Spacer(Modifier.height(8.dp))
+        Text(caption, style = MaterialTheme.typography.titleMedium.copy(fontFamily = SpaceGroteskFamily), color = ink.copy(alpha = 0.85f))
+        Spacer(Modifier.height(22.dp))
+        DrainBar(fraction = fraction, height = 6.dp, color = ink, track = ink.copy(alpha = 0.16f))
+        Spacer(Modifier.height(16.dp))
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
+            HeroStat(ink, "LEFT TODAY", humanBracket(remaining))
+            Spacer(Modifier.weight(1f))
+            HeroStat(ink, "PICKUPS", content.glance.pickups.toString(), end = true)
+            Spacer(Modifier.width(22.dp))
+            HeroStat(ink, "QUICK", content.glance.quickChecks.toString(), end = true)
+        }
+    }
+}
+
+@Composable
+private fun HeroStat(ink: Color, label: String, value: String, end: Boolean = false) {
+    Column(horizontalAlignment = if (end) Alignment.End else Alignment.Start) {
+        Text(label, style = MaterialTheme.typography.labelSmall, color = ink.copy(alpha = 0.6f))
+        Text(value, style = MaterialTheme.typography.titleSmall, color = ink)
+    }
+}
+
+/** The least-used app — its own small card so it isn't hidden (founder note), with a wry line. */
+@Composable
+private fun LeastAppCard(h: Holding) {
+    val caption = remember(h.key) { leastAppCaption(h.label) }
+    val shape = RoundedCornerShape(20.dp)
+    Column(
+        Modifier.fillMaxWidth().clip(shape).background(DryftColors.Card).border(1.dp, Color.White.copy(alpha = 0.05f), shape).padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            if (h.icon != null) Image(h.icon, null, Modifier.size(32.dp).clip(RoundedCornerShape(10.dp)))
+            Column(Modifier.weight(1f).padding(start = 12.dp)) {
+                Text("LEAST USED", style = MaterialTheme.typography.labelSmall, color = DryftColors.TextFaint)
+                Text(h.label, style = MaterialTheme.typography.titleMedium, color = DryftColors.TextHigh, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+            Text(humanBracket(h.seconds), style = MaterialTheme.typography.titleMedium, color = DryftColors.TextHigh)
+        }
+        Text(caption, style = MaterialTheme.typography.titleMedium.copy(fontFamily = SpaceGroteskFamily), color = DryftColors.TextHigh.copy(alpha = 0.92f))
+    }
+}
+
+/** The star of the page: the most-used app as a solid, rich brand-coloured card with a witty line. */
+@Composable
+private fun TopAppCard(h: Holding, spentSeconds: Long) {
+    val accent = LocalCircadianAccent.current
+    val brand = h.brandColorArgb?.let { Color(it) } ?: accent
+    // Solid rich brand colour, deepened just enough for off-white ink (glass is the hero's alone).
+    val cardColor = lerp(brand, DryftColors.Base, 0.45f)
+    val ink = DryftColors.TextHigh
+    val caption = remember(h.key, spentSeconds >= 4 * 3600) { topAppCaption(appTone(h.key), h.label, spentSeconds) }
+    val shape = RoundedCornerShape(24.dp)
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .background(cardColor)
+            .border(1.dp, Color.White.copy(alpha = 0.08f), shape)
+            .padding(20.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            if (h.icon != null) Image(h.icon, null, Modifier.size(44.dp).clip(RoundedCornerShape(13.dp)))
+            Column(Modifier.weight(1f).padding(start = 14.dp)) {
+                Text("MOST TIME SPENT", style = MaterialTheme.typography.labelSmall, color = ink.copy(alpha = 0.6f))
+                Text(h.label, style = MaterialTheme.typography.titleLarge, color = ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+            Text(humanBracket(h.seconds), style = MaterialTheme.typography.titleLarge, color = ink)
+        }
+        Text(
+            caption,
+            style = MaterialTheme.typography.titleMedium.copy(fontFamily = SpaceGroteskFamily),
+            color = ink.copy(alpha = 0.92f),
+        )
+    }
+}
+
+/** Home-screen time gets its own witty mention (it isn't a "merchant", so it's kept out of the app total). */
+@Composable
+private fun HomeScreenCard(seconds: Long) {
+    val caption = remember(seconds / 300) { homeScreenCaption() }
+    val shape = RoundedCornerShape(20.dp)
+    Column(
+        Modifier.fillMaxWidth().clip(shape).background(DryftColors.Card).border(1.dp, Color.White.copy(alpha = 0.05f), shape).padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("HOME SCREEN", style = MaterialTheme.typography.labelSmall, color = DryftColors.TextFaint, modifier = Modifier.weight(1f))
+            Text(humanBracket(seconds), style = MaterialTheme.typography.titleMedium, color = DryftColors.TextHigh)
+        }
+        Text(caption, style = MaterialTheme.typography.titleMedium.copy(fontFamily = SpaceGroteskFamily), color = DryftColors.TextHigh.copy(alpha = 0.92f))
+    }
+}
+
+/**
+ * Sleep + Offline combined — dark, big, readable (the ink between colored moments; the full colored-
+ * chapter rhythm arrives with Today's full-insights build, and colored sections never share a viewport).
+ */
+@Composable
+private fun OffPhoneCard(sleep: Holding?, offline: Holding?) {
+    val sleepSec = sleep?.seconds ?: 0L
+    val totalSec = sleepSec + (offline?.seconds ?: 0L)
+    if (totalSec <= 0) return
+    val shape = RoundedCornerShape(20.dp)
+    Column(
+        Modifier.fillMaxWidth().clip(shape).background(Color(0xFF090A0E)).border(1.dp, Color.White.copy(alpha = 0.05f), shape).padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Text("OFF THE PHONE · SINCE MIDNIGHT", style = MaterialTheme.typography.labelSmall, color = DryftColors.TextFaint)
+        Text(humanBracket(totalSec), style = MaterialTheme.typography.displaySmall, color = DryftColors.TextHigh)
+        Text(
+            if (sleepSec > 0) "${humanBracket(sleepSec)} of it was sleep" else "none of it logged as sleep",
+            style = MaterialTheme.typography.titleMedium.copy(fontFamily = SpaceGroteskFamily),
+            color = DryftColors.TextHigh.copy(alpha = 0.92f),
+        )
+    }
+}
+
+/** The ledger's "see all ›" / "show less" toggle row (top 5 lead; the rest expand in place). */
+@Composable
+private fun SeeAllRow(expanded: Boolean, hiddenCount: Int, onToggle: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable(onClick = onToggle).padding(vertical = 14.dp),
+        horizontalArrangement = Arrangement.Center,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            if (expanded) "Show less" else "See all · $hiddenCount more",
+            style = MaterialTheme.typography.labelLarge,
+            color = DryftColors.TextMedium,
+        )
+        Text(
+            if (expanded) "  ▴" else "  ▾",
+            style = MaterialTheme.typography.labelLarge,
+            color = DryftColors.TextFaint,
+        )
+    }
+}
+
+/** Non-launchable usage (share sheet, Play services, OEM tools) — one quiet group, tap to expand. */
+@Composable
+private fun MiscGroup(misc: List<Holding>) {
+    var open by remember { mutableStateOf(false) }
+    val total = misc.sumOf { it.seconds }
+    Column {
+        Row(
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable { open = !open }.padding(vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Monogram("•")
+            Column(Modifier.weight(1f).padding(start = 14.dp)) {
+                Text("Miscellaneous", style = MaterialTheme.typography.bodyLarge, color = DryftColors.TextMedium)
+                Text("${misc.size} system bits · tap to ${if (open) "hide" else "see"}", style = MaterialTheme.typography.bodySmall, color = DryftColors.TextFaint)
+            }
+            Text(humanBracket(total), style = MaterialTheme.typography.titleMedium, color = DryftColors.TextMedium)
+        }
+        if (open) {
+            misc.forEach { h ->
+                Row(
+                    Modifier.fillMaxWidth().padding(start = 50.dp, top = 6.dp, bottom = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(h.label, style = MaterialTheme.typography.bodyMedium, color = DryftColors.TextMedium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                    Text(humanBracket(h.seconds), style = MaterialTheme.typography.bodyMedium, color = DryftColors.TextMedium)
+                }
+            }
+        }
+        Box(Modifier.fillMaxWidth().height(1.dp).background(DryftColors.Hairline))
+    }
+}
+
+/** The Rule — a tracked-uppercase label + a hairline to the margin. Opens every section (Fable direction). */
+@Composable
+private fun SectionRule(text: String) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Text(text, style = MaterialTheme.typography.labelMedium, color = DryftColors.TextFaint)
+        Spacer(Modifier.width(12.dp))
+        Box(Modifier.weight(1f).height(1.dp).background(DryftColors.Hairline))
+    }
+}
+
+/** The narrator speaks between cards — bare Grotesk on the base, the story's connective tissue. */
+@Composable
+private fun NarrationLine(text: String) {
+    Text(
+        text,
+        style = MaterialTheme.typography.titleLarge.copy(fontFamily = SpaceGroteskFamily),
+        color = DryftColors.TextHigh,
+        modifier = Modifier.fillMaxWidth().padding(top = 22.dp, bottom = 2.dp, start = 2.dp, end = 8.dp),
+    )
+}
+
+/** An act boundary — extra air above, then the rule. */
+@Composable
+private fun ActRule(text: String) {
+    Column(Modifier.padding(top = 34.dp)) { SectionRule(text) }
+}
+
+/** Once-EVER count-up (450ms, reduce-motion → instant): first scroll-in animates, revisits land final. */
+@Composable
+private fun countUpFraction(key: String): Float {
+    val reduced = rememberReducedMotion()
+    val already = remember { "c-$key" in storySeen.value }
+    val p = remember { Animatable(if (reduced || already) 1f else 0f) }
+    LaunchedEffect(Unit) {
+        if (!reduced && !already) p.animateTo(1f, tween(450))
+        storySeen.value = storySeen.value + "c-$key"
+    }
+    return p.value
+}
+
+/** Each chapter quotes its own hour of the circadian wheel (content-earned colour, text only). */
+private fun chapterTint(label: String): Color = when (label) {
+    "Morning" -> Color(CircadianAccent.accentAt(9 * 60).toInt())
+    "Afternoon" -> Color(CircadianAccent.accentAt(14 * 60).toInt())
+    "Evening" -> Color(CircadianAccent.accentAt(18 * 60 + 30).toInt())
+    else -> Color(CircadianAccent.accentAt(22 * 60 + 30).toInt())
+}
+
+/**
+ * A chapter of the day — a **storybook page** (night register): the whole card wears a deep, rich shade
+ * of its own hour's colour; a huge ghost hour-word bleeds off the corner; the figure counts up.
+ */
+@Composable
+private fun ChapterCard(ch: ChapterUi) {
+    val tint = chapterTint(ch.label)
+    val page = lerp(tint, DryftColors.Base, 0.58f) // deep rich page of the chapter's own hour
+    val titleInk = lerp(tint, Color.White, 0.35f)
+    val caption = remember(ch.label, ch.topLabel) { chapterCaption(ch.label, ch.topLabel) }
+    val f = countUpFraction("ch-${ch.label}")
+    val shape = RoundedCornerShape(26.dp)
+    Box(
+        Modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .background(page)
+            .border(1.dp, Color.White.copy(alpha = 0.09f), shape),
+    ) {
+        // The chapter's name, huge and ghosted — the page knows what hour it is.
+        Text(
+            ch.label.uppercase(),
+            style = MaterialTheme.typography.displayLarge.copy(fontWeight = FontWeight.SemiBold, fontSize = 72.sp),
+            color = Color.White.copy(alpha = 0.06f),
+            maxLines = 1,
+            softWrap = false,
+            modifier = Modifier.align(Alignment.TopEnd).offset(x = 26.dp, y = (-8).dp),
+        )
+        Column(Modifier.padding(22.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text(
+                ch.label,
+                style = MaterialTheme.typography.headlineSmall.copy(fontFamily = SpaceGroteskFamily),
+                color = titleInk,
+            )
+            Text(
+                humanBracket((ch.seconds * f).toLong()),
+                style = MaterialTheme.typography.displayMedium,
+                color = DryftColors.TextHigh,
+            )
+            Text(
+                caption,
+                style = MaterialTheme.typography.titleMedium.copy(fontFamily = SpaceGroteskFamily),
+                color = DryftColors.TextHigh.copy(alpha = 0.94f),
+            )
+            if (ch.topLabel != null) {
+                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 2.dp)) {
+                    if (ch.topIcon != null) {
+                        Image(ch.topIcon, null, Modifier.size(28.dp).clip(RoundedCornerShape(8.dp)))
+                        Spacer(Modifier.width(10.dp))
+                    }
+                    Text(
+                        "top merchant: ${ch.topLabel}",
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = DryftColors.TextHigh.copy(alpha = 0.8f),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f),
+                    )
+                    Text(humanBracket(ch.topSeconds), style = MaterialTheme.typography.titleSmall, color = DryftColors.TextHigh)
+                }
+            }
+        }
+    }
+}
+
+/** The day's opening entry — the clock is the figure, tinted in the colour of that very hour. */
+@Composable
+private fun FirstOpenCard(app: String, icon: ImageBitmap?, clock: String, minuteOfDay: Int?) {
+    val caption = remember(app) { firstOpenCaption(app, clock) }
+    val clockTint = minuteOfDay?.let { Color(CircadianAccent.accentAt(it).toInt()) } ?: DryftColors.TextHigh
+    val shape = RoundedCornerShape(20.dp)
+    Column(
+        Modifier.fillMaxWidth().clip(shape).background(DryftColors.Card).border(1.dp, Color.White.copy(alpha = 0.05f), shape).padding(20.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Text("FIRST OPEN", style = MaterialTheme.typography.labelSmall, color = DryftColors.TextFaint)
+        Text(clock, style = MaterialTheme.typography.displayMedium, color = clockTint)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            if (icon != null) {
+                Image(icon, null, Modifier.size(26.dp).clip(RoundedCornerShape(8.dp)))
+                Spacer(Modifier.width(10.dp))
+            }
+            Text(
+                caption,
+                style = MaterialTheme.typography.titleMedium.copy(fontFamily = SpaceGroteskFamily),
+                color = DryftColors.TextHigh.copy(alpha = 0.92f),
+            )
+        }
+    }
+}
+
+/** The one long sitting — a card in the app's OWN brand colour, its icon front and centre. */
+@Composable
+private fun LongSitCard(s: SessionsUi) {
+    val accent = LocalCircadianAccent.current
+    val brand = s.longestBrandArgb?.let { Color(it) } ?: accent
+    val page = lerp(brand, DryftColors.Base, 0.45f)
+    val caption = remember(s.longestLabel) { longSitCaption(s.longestLabel ?: "one app", humanBracket(s.longestSeconds)) }
+    val shape = RoundedCornerShape(24.dp)
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .background(page)
+            .border(1.dp, Color.White.copy(alpha = 0.09f), shape)
+            .padding(20.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            if (s.longestIcon != null) {
+                Image(s.longestIcon, null, Modifier.size(40.dp).clip(RoundedCornerShape(12.dp)))
+                Spacer(Modifier.width(12.dp))
+            }
+            Column(Modifier.weight(1f)) {
+                Text("THE LONG SIT", style = MaterialTheme.typography.labelSmall, color = DryftColors.TextHigh.copy(alpha = 0.7f))
+                if (s.longestLabel != null) {
+                    Text(s.longestLabel, style = MaterialTheme.typography.titleMedium, color = DryftColors.TextHigh, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+            }
+            Text(humanBracket(s.longestSeconds), style = MaterialTheme.typography.displaySmall, color = DryftColors.TextHigh)
+        }
+        Text(
+            caption,
+            style = MaterialTheme.typography.titleMedium.copy(fontFamily = SpaceGroteskFamily),
+            color = DryftColors.TextHigh.copy(alpha = 0.94f),
+        )
+    }
+}
+
+/**
+ * A compact "stamp" for a singular moment — smaller than a chapter, alternating alignment so the middle
+ * of the scroll never reads as a uniform list.
+ */
+@Composable
+private fun StampCard(label: String, figure: String, caption: String, alignEnd: Boolean, figureColor: Color = DryftColors.TextHigh) {
+    val f = countUpFraction("st-$label")
+    val shape = RoundedCornerShape(18.dp)
+    val align = if (alignEnd) Alignment.End else Alignment.Start
+    Column(
+        Modifier
+            .fillMaxWidth(0.86f)
+            .clip(shape)
+            .background(Color(0xFF090A0E))
+            .border(1.dp, Color.White.copy(alpha = 0.06f), shape)
+            .padding(18.dp),
+        horizontalAlignment = align,
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Text(label, style = MaterialTheme.typography.labelSmall, color = DryftColors.TextFaint, textAlign = if (alignEnd) TextAlign.End else TextAlign.Start)
+        Text(
+            figure.let { if (it.all(Char::isDigit)) (it.toLong() * f).toLong().toString() else it },
+            style = MaterialTheme.typography.displaySmall,
+            color = figureColor,
+        )
+        Text(
+            caption,
+            style = MaterialTheme.typography.titleMedium.copy(fontFamily = SpaceGroteskFamily),
+            color = DryftColors.TextHigh.copy(alpha = 0.9f),
+            textAlign = if (alignEnd) TextAlign.End else TextAlign.Start,
+        )
+    }
+}
+
+/** The chronicle's closing visual: the whole day on one strip, plus the ledger's last entry. */
+@Composable
+private fun TapeCard(r: RhythmUi) {
+    val kicker = remember { tapeCaption() }
+    val f = countUpFraction("tape")
+    val shape = RoundedCornerShape(24.dp)
+    Column(
+        Modifier.fillMaxWidth().clip(shape).background(DryftColors.Card).border(1.dp, Color.White.copy(alpha = 0.05f), shape).padding(22.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Text(
+            kicker,
+            style = MaterialTheme.typography.titleMedium.copy(fontFamily = SpaceGroteskFamily),
+            color = DryftColors.TextHigh.copy(alpha = 0.92f),
+        )
+        Row(
+            Modifier.fillMaxWidth().height(88.dp),
+            horizontalArrangement = Arrangement.spacedBy(3.dp),
+            verticalAlignment = Alignment.Bottom,
+        ) {
+            r.hourly.forEachIndexed { h, sec ->
+                val target = (sec / 3600f).coerceIn(0.04f, 1f)
+                Box(
+                    Modifier
+                        .weight(1f)
+                        .fillMaxHeight((target * f).coerceAtLeast(0.04f))
+                        .clip(RoundedCornerShape(2.dp))
+                        // The busiest bar glows in ITS OWN hour's circadian colour (content-earned).
+                        .background(
+                            if (h == r.busiestHour) Color(CircadianAccent.accentAt(h * 60).toInt())
+                            else DryftColors.Elevated,
+                        ),
+                )
+            }
+        }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            for (axis in listOf("12 am", "6 am", "12 pm", "6 pm", "11 pm")) {
+                Text(axis, style = MaterialTheme.typography.labelSmall, color = DryftColors.TextFaint)
+            }
+        }
+        if (r.lastLabel != null && r.lastClock != null) {
+            Text(
+                "last entry: ${r.lastLabel} at ${r.lastClock}",
+                style = MaterialTheme.typography.bodyLarge,
+                color = DryftColors.TextMedium,
+            )
+        }
+    }
+}
+
+/** The verdict — the day's most honest number, centered and big, stamped in the live accent. */
+@Composable
+private fun VerdictCard(pct: Int) {
+    val accent = LocalCircadianAccent.current
+    val caption = remember(pct / 10) { awakeShareCaption(pct) }
+    val f = countUpFraction("verdict")
+    val shape = RoundedCornerShape(26.dp)
+    Column(
+        Modifier.fillMaxWidth().clip(shape).background(DryftColors.Card).border(1.dp, Color.White.copy(alpha = 0.06f), shape).padding(vertical = 30.dp, horizontal = 22.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Text("THE PHONE'S CUT OF YOUR WAKING HOURS", style = MaterialTheme.typography.labelSmall, color = DryftColors.TextFaint, textAlign = TextAlign.Center)
+        Text(
+            "${(pct * f).toInt()}%",
+            style = MaterialTheme.typography.displayLarge.copy(fontWeight = FontWeight.SemiBold),
+            color = accent,
+        )
+        Text(
+            caption,
+            style = MaterialTheme.typography.titleMedium.copy(fontFamily = SpaceGroteskFamily),
+            color = DryftColors.TextHigh.copy(alpha = 0.92f),
+            textAlign = TextAlign.Center,
+        )
+    }
+}
+
+/** The plain card shell used by the receipts. */
+@Composable
+private fun BeatCard(label: String, content: @Composable () -> Unit) {
+    val shape = RoundedCornerShape(20.dp)
+    Column(
+        Modifier.fillMaxWidth().clip(shape).background(DryftColors.Card).border(1.dp, Color.White.copy(alpha = 0.05f), shape).padding(18.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Text(label, style = MaterialTheme.typography.labelSmall, color = DryftColors.TextFaint)
+        content()
+    }
+}
+
+/** The whole ledger in one card: top 5, see-all expansion, misc at the very end when expanded. */
+@Composable
+private fun TransactionsCard(
+    appHoldings: List<Holding>,
+    misc: List<Holding>,
+    loaded: Boolean,
+    expanded: Boolean,
+    firstLoad: Boolean,
+    seen: Set<String>,
+    onToggle: () -> Unit,
+) {
+    BeatCard("TRANSACTIONS") {
+        if (appHoldings.isEmpty()) {
+            EmptyLedger(loaded)
+            return@BeatCard
+        }
+        val shown = if (expanded) appHoldings else appHoldings.take(5)
+        Column {
+            shown.forEach { h ->
+                val postIn = remember(h.key) { !firstLoad && h.key !in seen }
+                if (postIn) PostingRow { LedgerRow(h) } else LedgerRow(h)
+            }
+            if (expanded && misc.isNotEmpty()) MiscGroup(misc)
+            if (appHoldings.size > 5 || misc.isNotEmpty()) {
+                SeeAllRow(
+                    expanded = expanded,
+                    hiddenCount = (appHoldings.size - 5).coerceAtLeast(0) + misc.size,
+                    onToggle = onToggle,
+                )
+            }
+        }
+    }
+}
+
+/** The statement signs off — self-aware, the last words signed in the day's ink (the live accent). */
+@Composable
+private fun CloserCard(name: String) {
+    val accent = LocalCircadianAccent.current
+    val caption = remember(name) { closerCaption(name) }
+    val shape = RoundedCornerShape(20.dp)
+    val annotated = remember(caption, accent) {
+        val words = caption.split(" ")
+        val split = (words.size - 3).coerceAtLeast(0)
+        buildAnnotatedString {
+            withStyle(SpanStyle(color = Color(0xFFECECF1))) { append(words.take(split).joinToString(" ") + if (split > 0) " " else "") }
+            withStyle(SpanStyle(color = accent)) { append(words.drop(split).joinToString(" ")) }
+        }
+    }
+    Box(
+        Modifier.fillMaxWidth().clip(shape).background(DryftColors.Card).border(1.dp, Color.White.copy(alpha = 0.05f), shape).padding(vertical = 26.dp, horizontal = 20.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            annotated,
+            style = MaterialTheme.typography.titleMedium.copy(fontFamily = SpaceGroteskFamily),
+            textAlign = TextAlign.Center,
+        )
+    }
+}
+
+/**
+ * "Where it went" — the allocation tape, then a **card per category** with its top app featured (same
+ * anatomy as the most-used card, ink surface; the category's palette dot/label carries the colour).
+ */
+@Composable
+private fun CategoriesSection(categories: List<CategoryRowUi>) {
+    val total = categories.sumOf { it.seconds }.coerceAtLeast(1)
+    Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        SectionRule("WHERE IT WENT")
+        Row(Modifier.fillMaxWidth().height(10.dp).clip(RoundedCornerShape(5.dp))) {
+            categories.forEach { c ->
+                Box(Modifier.weight(c.seconds.toFloat()).fillMaxHeight().background(categoryColor(c.category)))
+            }
+        }
+        categories.take(6).forEach { c -> CategoryCard(c, total) }
+    }
+}
+
+/**
+ * One category as a card: the category itself is the headline (name in its colour + time + share), its
+ * top app inline — and tapping expands it into mini cards for its most-used apps (up to 3).
+ */
+@Composable
+private fun CategoryCard(c: CategoryRowUi, totalSeconds: Long) {
+    var open by remember(c.category) { mutableStateOf(false) }
+    val catColor = categoryColor(c.category)
+    // The card wears its category's colour (founder call) — deepened so off-white ink stays crisp.
+    val cardColor = lerp(catColor, DryftColors.Base, 0.42f)
+    val top = c.topApps.firstOrNull()
+    val shape = RoundedCornerShape(20.dp)
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .background(cardColor)
+            .border(1.dp, Color.White.copy(alpha = 0.08f), shape)
+            .clickable { open = !open }
+            .animateContentSize()
+            .padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        // The category IS the headline.
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(12.dp).clip(RoundedCornerShape(50)).background(catColor))
+            Text(
+                c.category.label,
+                style = MaterialTheme.typography.titleLarge,
+                color = DryftColors.TextHigh,
+                modifier = Modifier.weight(1f).padding(start = 12.dp),
+            )
+            Column(horizontalAlignment = Alignment.End) {
+                Text(humanBracket(c.seconds), style = MaterialTheme.typography.titleMedium, color = DryftColors.TextHigh)
+                Text(
+                    "${c.seconds * 100 / totalSeconds}% of screen time",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = DryftColors.TextMedium,
+                )
+            }
+        }
+        if (!open && top != null) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (top.icon != null) {
+                    Image(top.icon, null, Modifier.size(30.dp).clip(RoundedCornerShape(9.dp)))
+                    Spacer(Modifier.width(10.dp))
+                }
+                Text(
+                    top.label,
+                    style = MaterialTheme.typography.titleSmall,
+                    color = DryftColors.TextHigh,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f),
+                )
+                Text(humanBracket(top.seconds), style = MaterialTheme.typography.titleSmall, color = DryftColors.TextHigh)
+                Text("  ▾", style = MaterialTheme.typography.labelLarge, color = DryftColors.TextFaint)
+            }
+        }
+        if (open) {
+            c.topApps.take(3).forEach { app ->
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(Color.White.copy(alpha = 0.08f))
+                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    if (app.icon != null) {
+                        Image(app.icon, null, Modifier.size(30.dp).clip(RoundedCornerShape(9.dp)))
+                        Spacer(Modifier.width(10.dp))
+                    }
+                    Text(
+                        app.label,
+                        style = MaterialTheme.typography.titleSmall,
+                        color = DryftColors.TextHigh,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f),
+                    )
+                    Text(humanBracket(app.seconds), style = MaterialTheme.typography.titleSmall, color = DryftColors.TextHigh)
+                }
+            }
+            Text("tap to fold", style = MaterialTheme.typography.labelSmall, color = DryftColors.TextFaint)
+        }
+    }
+}
+
+/** Hour index → "9–10 pm" range label. */
+private fun hourRange(h: Int): String {
+    fun f(x: Int): String {
+        val ampm = if (x % 24 < 12) "am" else "pm"
+        val v = x % 12
+        return "${if (v == 0) 12 else v} $ampm"
+    }
+    return "${f(h)}–${f(h + 1)}"
+}
+
+/** Fable's muted category palette — adjacency colour only, never a good/bad signal, always labelled. */
+private fun categoryColor(c: Category): Color = when (c) {
+    Category.Social -> Color(0xFFC77E93)
+    Category.Entertainment -> Color(0xFFC98A6B)
+    Category.Communication -> Color(0xFF6FA3C9)
+    Category.Productivity -> Color(0xFF7C8DA4)
+    Category.Learning -> Color(0xFF6FAE94)
+    Category.Gaming -> Color(0xFF9B84C6)
+    Category.News -> Color(0xFFB3A175)
+    Category.Shopping -> Color(0xFFA87FA6)
+    Category.Finance -> Color(0xFFA98F58)
+    Category.Health -> Color(0xFF8AAA7C)
+    Category.Navigation -> Color(0xFF5F9E9B)
+    Category.Utilities -> Color(0xFF7E838F)
+}
+
+@Composable
+private fun LedgerRow(h: Holding) {
+    Column {
+        Row(Modifier.fillMaxWidth().padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (h.icon != null) {
+                Image(h.icon, null, Modifier.size(36.dp).clip(RoundedCornerShape(11.dp)))
+            } else {
+                Monogram(h.label)
+            }
+            Text(
+                h.label,
+                style = MaterialTheme.typography.bodyLarge,
+                color = DryftColors.TextHigh,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f).padding(start = 14.dp, end = 12.dp),
+            )
+            Text(humanBracket(h.seconds), style = MaterialTheme.typography.titleMedium, color = DryftColors.TextHigh)
+        }
+        Box(Modifier.fillMaxWidth().height(1.dp).background(DryftColors.Hairline))
+    }
+}
+
+@Composable
+private fun Monogram(label: String) {
+    Box(
+        Modifier.size(36.dp).clip(RoundedCornerShape(11.dp)).background(DryftColors.Elevated),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(label.take(1).uppercase(), style = MaterialTheme.typography.titleMedium, color = DryftColors.TextMedium)
+    }
+}
+
+@Composable
+private fun EmptyLedger(loaded: Boolean) {
+    Text(
+        if (loaded) "No screen time yet today." else "Reading your day…",
+        style = MaterialTheme.typography.bodyMedium,
+        color = DryftColors.TextMedium,
+        modifier = Modifier.fillMaxWidth().padding(vertical = 24.dp),
+        textAlign = TextAlign.Center,
+    )
+}
+
+@Composable
+private fun PermissionPrompt(onGrant: () -> Unit) {
+    Column(
+        Modifier.fillMaxSize().padding(horizontal = 32.dp),
+        verticalArrangement = Arrangement.Center,
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Text("Your day is already spending.", style = MaterialTheme.typography.headlineMedium, color = DryftColors.TextHigh, textAlign = TextAlign.Center)
+        Spacer(Modifier.height(14.dp))
+        Text(
+            "Dryft reads Android's Usage Access to show where your Rifts go. It stays on your phone; nothing leaves it.",
+            style = MaterialTheme.typography.bodyLarge, color = DryftColors.TextMedium, textAlign = TextAlign.Center,
+        )
+        Spacer(Modifier.height(28.dp))
+        Button(onClick = onGrant, colors = ButtonDefaults.buttonColors(containerColor = DryftColors.IndigoAnchor, contentColor = DryftColors.Base)) {
+            Text("Grant Usage Access")
+        }
+    }
+}
+
+@Composable
+private fun PillOn(ink: Color, text: String) {
+    Box(Modifier.clip(RoundedCornerShape(50)).background(ink.copy(alpha = 0.14f)).padding(horizontal = 10.dp, vertical = 4.dp)) {
+        Text(text, style = MaterialTheme.typography.labelSmall, color = ink)
+    }
+}
+
+/**
+ * The hero's exclusive glass (founder direction): a bright rich SOLID colour with one **uniform** milky
+ * frost film over it — like the nav bar's frosted glass. No gradients, no light-glow spots, no
+ * lighter-top/darker-bottom shading; just colour + an even frost + a glass rim.
+ */
+private fun Modifier.frostedGlass(color: Color, shape: Shape): Modifier = this
+    .clip(shape)
+    .drawBehind {
+        drawRect(color)                              // the bright, rich, solid colour
+        drawRect(Color.White.copy(alpha = 0.22f))    // one even frost film — uniform, navbar-style
+    }
+    .border(1.dp, Color.White.copy(alpha = 0.35f), shape)
+
+/**
+ * The seal ritual (seal design §3): the live hero drains to document neutral, the ghost date watermarks
+ * in, the gold stamp lands with a spring + heavy haptic, and the label becomes THE DAY'S STATEMENT.
+ * One master timeline; tap anywhere skips; reduce-motion = short crossfade + the haptic.
+ */
+@Composable
+private fun SealingRitual(spentSeconds: Long, onDone: () -> Unit) {
+    val accent = LocalCircadianAccent.current
+    val reduced = rememberReducedMotion()
+    val haptic = rememberHapticTick()
+    val scope = rememberCoroutineScope()
+    val date = remember { LocalDate.now().format(DateTimeFormatter.ofPattern("EEE d MMM")) }
+    val p = remember { Animatable(0f) }
+
+    LaunchedEffect(Unit) {
+        if (reduced) {
+            p.snapTo(1f)
+            haptic()
+            delay(500)
+        } else {
+            runCatching { p.animateTo(1f, tween(2100)) }
+            delay(300)
+        }
+        onDone()
+    }
+    // Haptics on the beats: a tick when the page rules off, a double at the stamp's impact.
+    LaunchedEffect(Unit) {
+        var ruled = false
+        var stamped = false
+        snapshotFlow { p.value }.collect { v ->
+            if (!ruled && v >= 0.17f) { ruled = true; haptic() }
+            if (!stamped && v >= 0.62f) { stamped = true; haptic(); haptic() }
+        }
+    }
+
+    fun phase(a: Float, b: Float) = ((p.value - a) / (b - a)).coerceIn(0f, 1f)
+    val drain = phase(0.24f, 0.50f)
+    val cardColor = lerp(accent, DryftColors.Card, drain)
+    val ink = lerp(Color(0xFF0C0D12), DryftColors.TextHigh, drain)
+    val shape = RoundedCornerShape(30.dp)
+
+    Box(
+        Modifier
+            .fillMaxSize()
+            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {
+                scope.launch { p.snapTo(1f) }
+            }
+            .padding(20.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Column {
+            // The rule-off: the accountant rules the page before sealing it.
+            Box(Modifier.fillMaxWidth(phase(0f, 0.17f)).height(1.dp).background(DryftColors.HairlineStrong))
+            Spacer(Modifier.height(28.dp))
+            Box(
+                Modifier
+                    .fillMaxWidth()
+                    .clip(shape)
+                    .drawBehind {
+                        drawRect(cardColor)
+                        drawRect(Color.White.copy(alpha = 0.22f * (1f - drain))) // the frost lifts as it drains
+                    }
+                    .border(1.dp, Color.White.copy(alpha = 0.08f), shape)
+                    .padding(24.dp),
+            ) {
+                Text(
+                    date.uppercase(),
+                    style = MaterialTheme.typography.displayLarge.copy(fontWeight = FontWeight.SemiBold),
+                    color = Color.White.copy(alpha = 0.08f * phase(0.43f, 0.55f)),
+                    maxLines = 1,
+                    softWrap = false,
+                    modifier = Modifier.align(Alignment.TopStart).padding(top = 6.dp),
+                )
+                Column {
+                    Box {
+                        Text(
+                            "SPENT TODAY",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = ink.copy(alpha = 0.65f * (1f - phase(0.74f, 1f))),
+                        )
+                        Text(
+                            "THE DAY'S STATEMENT",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = DryftColors.SealGold.copy(alpha = phase(0.74f, 1f)),
+                        )
+                    }
+                    Spacer(Modifier.height(6.dp))
+                    Text(
+                        humanBracket(spentSeconds),
+                        style = MaterialTheme.typography.displayLarge.copy(fontWeight = FontWeight.SemiBold),
+                        color = ink,
+                    )
+                }
+                val sp = phase(0.52f, 0.74f)
+                if (sp > 0f) {
+                    StampBadge(
+                        date,
+                        pressed = true,
+                        rotate = false,
+                        modifier = Modifier.align(Alignment.TopEnd).graphicsLayer {
+                            alpha = sp
+                            val s = 1.4f - 0.4f * sp
+                            scaleX = s; scaleY = s
+                            rotationZ = -4f * sp
+                        },
+                    )
+                }
+            }
+            Spacer(Modifier.height(24.dp))
+            Text(
+                "sealing the day…",
+                style = MaterialTheme.typography.titleMedium.copy(fontFamily = SpaceGroteskFamily),
+                color = DryftColors.TextMedium.copy(alpha = 1f - phase(0.8f, 1f)),
+            )
+        }
+    }
+}
+
+/** The wax seal, both ends of the day: outline = not yet (the teaser), pressed = the record (−4°). */
+@Composable
+private fun StampBadge(
+    text: String,
+    pressed: Boolean,
+    modifier: Modifier = Modifier,
+    rotate: Boolean = pressed,
+    color: Color = DryftColors.SealGold,
+) {
+    val shape = RoundedCornerShape(10.dp)
+    Box(
+        modifier
+            .then(if (rotate) Modifier.graphicsLayer { rotationZ = -4f } else Modifier)
+            .clip(shape)
+            .background(if (pressed) color.copy(alpha = 0.14f) else Color.Transparent)
+            .border(1.5.dp, color, shape)
+            .padding(horizontal = 10.dp, vertical = 5.dp),
+    ) {
+        Text(
+            text.uppercase(),
+            style = MaterialTheme.typography.labelSmall,
+            color = color,
+        )
+    }
+}
+
+/**
+ * Day mode's closer: the statement's open loop (seal §2.3) — a gold-lit invitation card. Deep gold-tinted
+ * surface, the unpressed wax stamp, a ghost "11" bleeding off the edge: something is clearly waiting.
+ */
+@Composable
+private fun TeaserRow(isFirstDay: Boolean, minuteOfDay: Int) {
+    val line = remember(minuteOfDay >= 21 * 60) { teaserLine(isFirstDay, minuteOfDay) }
+    val label = when {
+        minuteOfDay >= 22 * 60 + 45 -> "SEALS IN ${TodayViewModel.SEAL_MINUTE - minuteOfDay}M — LAST ENTRIES POSTING"
+        minuteOfDay >= 21 * 60 -> {
+            val left = TodayViewModel.SEAL_MINUTE - minuteOfDay
+            "SEALS IN ${left / 60}H ${left % 60}M"
+        }
+        else -> "THE DAY'S STATEMENT · TONIGHT AT 11"
+    }
+    // The teaser wears TONIGHT's colour, solid — a rich deep violet card (the 11 PM anchor, deepened just
+    // enough for off-white ink; gold stays reserved for the pressed seal itself).
+    val nightViolet = Color(CircadianAccent.accentAt(TodayViewModel.SEAL_MINUTE).toInt())
+    val cardColor = lerp(nightViolet, DryftColors.Base, 0.45f)
+    val shape = RoundedCornerShape(22.dp)
+    Box(
+        Modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .background(cardColor)
+            .border(1.dp, Color.White.copy(alpha = 0.10f), shape),
+    ) {
+        // The ghost 11 — oversized, cropped by the card, whispering what's coming.
+        Text(
+            "11",
+            style = MaterialTheme.typography.displayLarge.copy(fontWeight = FontWeight.SemiBold, fontSize = 110.sp),
+            color = Color.White.copy(alpha = 0.10f),
+            maxLines = 1,
+            softWrap = false,
+            modifier = Modifier.align(Alignment.CenterEnd).offset(x = 18.dp),
+        )
+        Row(
+            Modifier.padding(horizontal = 18.dp, vertical = 18.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            StampBadge("11 PM", pressed = false, color = DryftColors.TextHigh)
+            Column(Modifier.padding(start = 14.dp)) {
+                Text(label, style = MaterialTheme.typography.labelMedium, color = DryftColors.TextHigh.copy(alpha = 0.85f))
+                Spacer(Modifier.height(3.dp))
+                Text(
+                    line,
+                    style = MaterialTheme.typography.titleMedium.copy(fontFamily = SpaceGroteskFamily),
+                    color = DryftColors.TextHigh,
+                )
+            }
+        }
+    }
+}
+
+/** Night's Act I object: the sealed hero — neutral surface, ghost date, the gold stamp, frozen figure. */
+@Composable
+private fun NightHeroCard(content: TodayContent) {
+    val date = remember { LocalDate.now().format(DateTimeFormatter.ofPattern("EEE d MMM")) }
+    val shape = RoundedCornerShape(30.dp)
+    Box(
+        Modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .background(DryftColors.Card)
+            .border(1.dp, Color.White.copy(alpha = 0.08f), shape)
+            .padding(24.dp),
+    ) {
+        Text(
+            date.uppercase(),
+            style = MaterialTheme.typography.displayLarge.copy(fontWeight = FontWeight.SemiBold),
+            color = Color.White.copy(alpha = 0.06f),
+            maxLines = 1,
+            softWrap = false,
+            modifier = Modifier.align(Alignment.TopStart).padding(top = 4.dp),
+        )
+        StampBadge(date, pressed = true, modifier = Modifier.align(Alignment.TopEnd))
+        Column {
+            Text("THE DAY'S STATEMENT", style = MaterialTheme.typography.labelSmall, color = DryftColors.SealGold)
+            if (content.userName.isNotBlank()) {
+                Spacer(Modifier.height(2.dp))
+                Text(
+                    "prepared for ${content.userName.trim()}",
+                    style = MaterialTheme.typography.bodyMedium.copy(fontFamily = SpaceGroteskFamily),
+                    color = DryftColors.TextMedium,
+                )
+            }
+            Spacer(Modifier.height(8.dp))
+            Text(
+                humanBracket(content.spentSeconds),
+                style = MaterialTheme.typography.displayLarge.copy(fontWeight = FontWeight.SemiBold),
+                color = DryftColors.TextHigh,
+            )
+            Text("spent, in full", style = MaterialTheme.typography.bodyLarge, color = DryftColors.TextMedium)
+            Spacer(Modifier.height(20.dp))
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Column {
+                    Text("BOOKS CLOSE", style = MaterialTheme.typography.labelSmall, color = DryftColors.TextFaint)
+                    Text("MIDNIGHT", style = MaterialTheme.typography.titleSmall, color = DryftColors.TextHigh)
+                }
+                Spacer(Modifier.weight(1f))
+                Column(horizontalAlignment = Alignment.End) {
+                    Text("PICKUPS", style = MaterialTheme.typography.labelSmall, color = DryftColors.TextFaint)
+                    Text(content.glance.pickups.toString(), style = MaterialTheme.typography.titleSmall, color = DryftColors.TextHigh)
+                }
+                Spacer(Modifier.width(22.dp))
+                Column(horizontalAlignment = Alignment.End) {
+                    Text("QUICK", style = MaterialTheme.typography.labelSmall, color = DryftColors.TextFaint)
+                    Text(content.glance.quickChecks.toString(), style = MaterialTheme.typography.titleSmall, color = DryftColors.TextHigh)
+                }
+            }
+            Spacer(Modifier.height(10.dp))
+            Text(
+                "late entries post to the receipts until midnight",
+                style = MaterialTheme.typography.labelSmall,
+                color = DryftColors.TextFaint,
+            )
+        }
+    }
+}
+
+/**
+ * A full-bleed act plate (seal §4.2): flat vivid circadian solid, huge Grotesk title in dark ink, a ghost
+ * numeral whispering the act's biggest figure — with capped parallax so the plate has depth as you scroll.
+ */
+@Composable
+private fun ActPlate(
+    title: String,
+    kicker: String,
+    color: Color,
+    ghost: String,
+    listState: LazyListState,
+    itemKey: Any,
+) {
+    val ink = Color(0xFF0C0D12)
+    val reduced = rememberReducedMotion()
+    val ghostFactor = if (reduced) 0f else 0.25f
+    val titleFactor = if (reduced) 0f else 0.10f
+    Box(
+        Modifier
+            .fullBleed()
+            .height(200.dp)
+            .background(color),
+    ) {
+        Text(
+            ghost,
+            style = MaterialTheme.typography.displayLarge.copy(fontWeight = FontWeight.SemiBold, fontSize = 110.sp),
+            color = ink.copy(alpha = 0.10f),
+            maxLines = 1,
+            softWrap = false,
+            modifier = Modifier
+                .align(Alignment.CenterEnd)
+                .offset(x = 40.dp)
+                .storyParallax(listState, itemKey, ghostFactor),
+        )
+        Column(
+            Modifier
+                .align(Alignment.CenterStart)
+                .padding(horizontal = 24.dp)
+                .storyParallax(listState, itemKey, titleFactor),
+        ) {
+            Text(
+                title,
+                style = MaterialTheme.typography.headlineLarge.copy(
+                    fontFamily = SpaceGroteskFamily,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 40.sp,
+                    lineHeight = 44.sp,
+                ),
+                color = ink,
+            )
+            Spacer(Modifier.height(6.dp))
+            Text(
+                kicker,
+                style = MaterialTheme.typography.bodyLarge.copy(fontFamily = SpaceGroteskFamily),
+                color = ink.copy(alpha = 0.8f),
+            )
+        }
+    }
+}
+
+/** Expands past the list's 20dp content padding — a plate is a section of the page, not an object on it. */
+private fun Modifier.fullBleed(): Modifier = layout { measurable, constraints ->
+    val pad = 20.dp.roundToPx()
+    val expanded = measurable.measure(constraints.copy(maxWidth = constraints.maxWidth + pad * 2))
+    // Shift left past the content padding so the plate truly spans edge to edge (was drawing offset+clipped).
+    layout(expanded.width, expanded.height) { expanded.place(-pad, 0) }
+}
+
+/**
+ * Capped parallax (seal §4.3): translates a layer against scroll by [factor], read in the layer phase —
+ * scrolling redraws without recomposing. Decoration + marquee figures only; never structure.
+ */
+private fun Modifier.storyParallax(state: LazyListState, key: Any, factor: Float): Modifier = graphicsLayer {
+    if (factor == 0f) return@graphicsLayer
+    val info = state.layoutInfo
+    val item = info.visibleItemsInfo.firstOrNull { it.key == key } ?: return@graphicsLayer
+    val viewportCenter = (info.viewportStartOffset + info.viewportEndOffset) / 2f
+    translationY = ((item.offset + item.size / 2f) - viewportCenter) * -factor
+}
+
+/** Greeting in white, with the user's name colored (the accent, which shifts through the day). */
+private fun greetingAnnotated(greeting: String, name: String, nameColor: Color): AnnotatedString =
+    buildAnnotatedString {
+        val base = DryftColors.TextHigh
+        val n = name.trim()
+        if (n.isEmpty()) {
+            withStyle(SpanStyle(color = base)) { append(greeting) }
+            return@buildAnnotatedString
+        }
+        var idx = 0
+        while (true) {
+            val found = greeting.indexOf(n, idx)
+            if (found < 0) {
+                withStyle(SpanStyle(color = base)) { append(greeting.substring(idx)) }
+                break
+            }
+            if (found > idx) withStyle(SpanStyle(color = base)) { append(greeting.substring(idx, found)) }
+            withStyle(SpanStyle(color = nameColor)) { append(n) }
+            idx = found + n.length
+        }
+    }

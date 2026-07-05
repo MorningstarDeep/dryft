@@ -17,3 +17,6 @@ Research: trust = clarity, color-as-signal, dual-register fits the hybrid identi
 
 ## Consequences
 Must validate text contrast across **every** circadian phase (lighter hues like yellow are the risk); glass needs a transparency control + a reduce-transparency fallback.
+
+## Amendment (2026-07-02): value-glow is *scoped*, not app-wide
+Founder direction after seeing P3 on device: the ambient value-glow as a **full-screen background** recolored the whole app and read generic. **The glow is now scoped to the single surface that owns the balance — the Today hero card** (the app background is the solid dark base). This *keeps* the signature (dark money-terminal + circadian accent, felt on the balance) while making it purposeful rather than a wash. The circadian **accent** still tints chrome app-wide (glass nav, icons) via `LocalCircadianAccent`; only the *glow render* is scoped. See design-spec §2/§4 (revised).

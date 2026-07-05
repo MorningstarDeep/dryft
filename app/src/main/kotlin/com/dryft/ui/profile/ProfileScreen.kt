@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -27,15 +28,25 @@ import com.dryft.core.designsystem.theme.DryftColors
 import com.dryft.core.domain.model.SleepWindow
 import com.dryft.core.domain.repo.SettingsRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.stateIn
 import javax.inject.Inject
 
 @HiltViewModel
-class ProfileViewModel @Inject constructor(settings: SettingsRepository) : ViewModel() {
+class ProfileViewModel @Inject constructor(
+    private val settings: SettingsRepository,
+) : ViewModel() {
     val sleepWindow: StateFlow<SleepWindow?> =
         settings.sleepWindow.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    val userName: StateFlow<String> =
+        settings.userName.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), "")
+
+    fun setName(name: String) {
+        viewModelScope.launch { settings.setUserName(name) }
+    }
 }
 
 /**
@@ -52,6 +63,7 @@ fun ProfileScreen(
     vm: ProfileViewModel = hiltViewModel(),
 ) {
     val sleep by vm.sleepWindow.collectAsStateWithLifecycle()
+    val userName by vm.userName.collectAsStateWithLifecycle()
     Column(
         Modifier
             .fillMaxSize()
@@ -75,6 +87,16 @@ fun ProfileScreen(
             )
         }
 
+        SectionLabel("You")
+        OutlinedTextField(
+            value = userName,
+            onValueChange = vm::setName,
+            singleLine = true,
+            label = { Text("Your name") },
+            placeholder = { Text("For your greeting") },
+            modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+        )
+
         SectionLabel("Appearance & accessibility")
         ToggleRow("Reduce motion", "Springs snap; a soft haptic stays.", prefs.reduceMotion) { prefs.reduceMotion = it }
         ToggleRow("Reduce transparency", "Glass becomes an opaque surface.", prefs.reduceTransparency) { prefs.reduceTransparency = it }
@@ -84,6 +106,11 @@ fun ProfileScreen(
         ValueRow("Sleep window", sleep?.let { "${hhmm(it.startMinute)} – ${hhmm(it.endMinute)}" } ?: "…")
 
         SectionLabel("Developer")
+        ToggleRow(
+            "Preview tonight's statement",
+            "Play the seal + night story now; doesn't use up the real 11 PM reveal.",
+            prefs.previewSeal,
+        ) { prefs.previewSeal = it }
         LinkRow("Debug ledger", onOpenDebug)
         LinkRow("Design Gallery", onOpenGallery)
     }
