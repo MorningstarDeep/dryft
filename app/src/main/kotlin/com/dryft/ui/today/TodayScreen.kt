@@ -817,14 +817,13 @@ private fun ChapterCard(ch: ChapterUi) {
             .background(page)
             .border(1.dp, Color.White.copy(alpha = 0.09f), shape),
     ) {
-        // The chapter's name, huge and ghosted — the page knows what hour it is.
+        // The chapter's name, huge and ghosted — the page knows what hour it is. Wraps, never clips.
         Text(
             ch.label.uppercase(),
-            style = MaterialTheme.typography.displayLarge.copy(fontWeight = FontWeight.SemiBold, fontSize = 72.sp),
+            style = MaterialTheme.typography.displayLarge.copy(fontWeight = FontWeight.SemiBold, fontSize = 64.sp, lineHeight = 62.sp),
             color = Color.White.copy(alpha = 0.06f),
-            maxLines = 1,
-            softWrap = false,
-            modifier = Modifier.align(Alignment.TopEnd).offset(x = 26.dp, y = (-8).dp),
+            textAlign = TextAlign.End,
+            modifier = Modifier.align(Alignment.TopEnd).padding(start = 120.dp, end = 8.dp, top = 2.dp),
         )
         Column(Modifier.padding(22.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text(
@@ -1170,14 +1169,13 @@ private fun ShareCard(fact: ShareFactUi, onShare: () -> Unit) {
             .background(page)
             .border(1.dp, ink.copy(alpha = 0.10f), shape),
     ) {
-        // The ghost figure — huge, tone-on-tone, fully inside the card.
+        // The ghost figure — huge, tone-on-tone, fully inside the card (wraps, never clips).
         Text(
             fact.figure,
-            style = MaterialTheme.typography.displayLarge.copy(fontWeight = FontWeight.Bold, fontSize = 88.sp),
+            style = MaterialTheme.typography.displayLarge.copy(fontWeight = FontWeight.Bold, fontSize = 80.sp, lineHeight = 78.sp),
             color = ink.copy(alpha = 0.08f),
-            maxLines = 1,
-            softWrap = false,
-            modifier = Modifier.align(Alignment.BottomEnd).padding(end = 10.dp, bottom = 44.dp),
+            textAlign = TextAlign.End,
+            modifier = Modifier.align(Alignment.BottomEnd).padding(start = 40.dp, end = 10.dp, bottom = 44.dp),
         )
         Column(Modifier.fillMaxSize().padding(22.dp)) {
             // Label chip — the document tag.
@@ -1585,11 +1583,9 @@ private fun SealingRitual(spentSeconds: Long, onDone: () -> Unit) {
             ) {
                 Text(
                     date.uppercase(),
-                    style = MaterialTheme.typography.displayLarge.copy(fontWeight = FontWeight.SemiBold),
+                    style = MaterialTheme.typography.displayLarge.copy(fontWeight = FontWeight.SemiBold, lineHeight = 58.sp),
                     color = Color.White.copy(alpha = 0.08f * phase(0.43f, 0.55f)),
-                    maxLines = 1,
-                    softWrap = false,
-                    modifier = Modifier.align(Alignment.TopStart).padding(top = 6.dp),
+                    modifier = Modifier.align(Alignment.TopStart).padding(top = 6.dp, end = 8.dp), // wraps, never clips
                 )
                 Column {
                     Box {
@@ -1691,15 +1687,13 @@ private fun TeaserRow(isFirstDay: Boolean, minuteOfDay: Int, armed: Boolean, onO
             .border(1.dp, Color.White.copy(alpha = if (armed) 0.28f else 0.10f), shape)
             .then(if (armed) Modifier.clickable(onClick = onOpenSeal) else Modifier),
     ) {
-        // The ghost 11 — oversized, cropped by the card, whispering what's coming.
+        // The ghost 11 — oversized, whispering what's coming; fully inside the card.
         val ink = if (armed) Color(0xFF0C0D12) else DryftColors.TextHigh
         Text(
             "11",
-            style = MaterialTheme.typography.displayLarge.copy(fontWeight = FontWeight.SemiBold, fontSize = 110.sp),
+            style = MaterialTheme.typography.displayLarge.copy(fontWeight = FontWeight.SemiBold, fontSize = 100.sp),
             color = ink.copy(alpha = 0.10f),
-            maxLines = 1,
-            softWrap = false,
-            modifier = Modifier.align(Alignment.CenterEnd).offset(x = 18.dp),
+            modifier = Modifier.align(Alignment.CenterEnd).padding(end = 10.dp),
         )
         Row(
             Modifier.padding(horizontal = 18.dp, vertical = 18.dp),
@@ -1764,11 +1758,9 @@ private fun NightHeroCard(content: TodayContent) {
     ) {
         Text(
             date.uppercase(),
-            style = MaterialTheme.typography.displayLarge.copy(fontWeight = FontWeight.SemiBold),
+            style = MaterialTheme.typography.displayLarge.copy(fontWeight = FontWeight.SemiBold, lineHeight = 58.sp),
             color = Color.White.copy(alpha = 0.06f),
-            maxLines = 1,
-            softWrap = false,
-            modifier = Modifier.align(Alignment.TopStart).padding(top = 4.dp),
+            modifier = Modifier.align(Alignment.TopStart).padding(top = 4.dp, end = 8.dp), // wraps, never clips
         )
         StampBadge(date, pressed = true, modifier = Modifier.align(Alignment.TopEnd))
         Column {
@@ -1843,14 +1835,13 @@ private fun ActPlate(
     ) {
         Text(
             ghost,
-            style = MaterialTheme.typography.displayLarge.copy(fontWeight = FontWeight.SemiBold, fontSize = 92.sp),
+            style = MaterialTheme.typography.displayLarge.copy(fontWeight = FontWeight.SemiBold, fontSize = 92.sp, lineHeight = 88.sp),
             color = ink.copy(alpha = 0.12f),
-            maxLines = 1,
-            softWrap = false,
-            // Fully visible (founder): inside the plate, end-aligned — no bleeding digits.
+            textAlign = TextAlign.End,
+            // Fully visible (founder): inside the plate, wrapping to the next line rather than clipping.
             modifier = Modifier
                 .align(Alignment.CenterEnd)
-                .padding(end = 14.dp)
+                .padding(start = 150.dp, end = 14.dp)
                 .storyParallax(listState, itemKey, ghostFactor),
         )
         Column(
