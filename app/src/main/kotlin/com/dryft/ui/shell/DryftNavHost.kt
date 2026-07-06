@@ -26,6 +26,7 @@ object Route {
     const val MERCHANTS = "merchants"
     const val STORY = "story"
     const val PROFILE = "profile"
+    const val YESTERDAY = "yesterday"
     const val DEBUG = "debug"
     const val GALLERY = "gallery"
     const val GALLERY_DETAIL = "gallery_detail"
@@ -58,7 +59,16 @@ fun DryftNavHost(
     modifier: Modifier = Modifier,
 ) {
     NavHost(nav, startDestination = Route.TODAY, modifier = modifier) {
-        composable(Route.TODAY) { TodayScaffold(prefs = prefs, onOpenProfile = { nav.navigate(Route.PROFILE) }) }
+        composable(Route.TODAY) {
+            TodayScaffold(
+                prefs = prefs,
+                onOpenProfile = { nav.navigate(Route.PROFILE) },
+                onOpenYesterday = { nav.navigate(Route.YESTERDAY) },
+            )
+        }
+        composable(Route.YESTERDAY) {
+            com.dryft.ui.today.YesterdayScaffold(onOpenProfile = { nav.navigate(Route.PROFILE) })
+        }
         composable(Route.MERCHANTS) { MerchantsScaffold() }
         composable(Route.STORY) { StoryScaffold() }
         composable(Route.PROFILE) {

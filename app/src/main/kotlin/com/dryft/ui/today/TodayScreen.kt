@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -86,6 +87,7 @@ import java.time.format.DateTimeFormatter
  * Sleep · Offline · least-used), then a ledger of on-screen transactions. The per-second countdown is a
  * separate stream so only the odometer/drain recompose — the rest of the screen stays perfectly still.
  */
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
 fun TodayScreen(
     content: TodayContent,
@@ -94,6 +96,8 @@ fun TodayScreen(
     mode: TodayMode,
     minuteOfDay: Int,
     onSealDone: () -> Unit,
+    onOpenSeal: () -> Unit = {},
+    onOpenYesterday: () -> Unit = {},
     onOpenProfile: () -> Unit,
     onGrant: () -> Unit,
 ) {
@@ -117,7 +121,8 @@ fun TodayScreen(
 
     val seen = remember { mutableStateOf(emptySet<String>()) }
     var firstLoad by remember { mutableStateOf(true) }
-    var ledgerExpanded by remember { mutableStateOf(false) }
+    // Founder interaction: "See all" opens the full ledger as a sheet that drags down to collapse.
+    var showAllTxns by remember { mutableStateOf(false) }
 
     // A new day gets a fresh story — reveals replay tomorrow, never today.
     if (content.dayStartMs > 0 && storySeenDay != content.dayStartMs) {
@@ -167,16 +172,32 @@ fun TodayScreen(
                     appHoldings = appHoldings,
                     misc = content.misc,
                     loaded = content.loaded,
-                    expanded = ledgerExpanded,
+                    expanded = false,
                     firstLoad = firstLoad,
                     seen = seen.value,
-                    onToggle = { ledgerExpanded = !ledgerExpanded },
+                    onToggle = { showAllTxns = true },
                 )
             }
-            item { TeaserRow(content.isFirstDay, minuteOfDay) }
+            item {
+                TeaserRow(
+                    isFirstDay = content.isFirstDay,
+                    minuteOfDay = minuteOfDay,
+                    armed = minuteOfDay >= TodayViewModel.SEAL_MINUTE,
+                    onOpenSeal = onOpenSeal,
+                )
+            }
+            if (!content.isFirstDay) item { YesterdayRow(onOpenYesterday) }
         } else {
-            // NIGHT — ACT I: the sealed statement's head.
+            // NIGHT — ACT I, THE HOOK: the sealed head, then the most intimate fact first (peak-end
+            // rule: open personal-small, save the big number for the ~75% peak).
             item { Reveal("nhero") { NightHeroCard(content) } }
+            content.facts.wakeToTouchMin?.let { min ->
+                item {
+                    Reveal("waketouch") {
+                        StampCard("THE FIRST MINUTES", "${min}m", remember(min) { wakeTouchCaption(min) }, alignEnd = false)
+                    }
+                }
+            }
             if (content.loaded && content.spentSeconds > 0) {
                 item { Reveal("hinge") { NarrationLine(remember(content.spentSeconds / 1800) { hingeLine(content.spentSeconds) }) } }
             }
@@ -256,7 +277,40 @@ fun TodayScreen(
                     }
                 }
             }
+            if (content.facts.escalations > 0) {
+                item {
+                    Reveal("escal") {
+                        StampCard(
+                            "ESCALATIONS",
+                            content.facts.escalations.toString(),
+                            remember { escalationsCaption(content.facts.escalations) },
+                            alignEnd = false,
+                        )
+                    }
+                }
+            }
+            // The shape of the day — screen/sleep/world on one strip; the gold line is the best break.
+            item {
+                Reveal("daystrip") {
+                    DayStripCard(
+                        hourly = content.rhythm.hourly,
+                        sleepStartMin = content.facts.sleepStartMin,
+                        sleepEndMin = content.facts.sleepEndMin,
+                        breakStartMin = content.facts.bestBreakStartMin,
+                        breakSeconds = content.bestBreakSeconds,
+                        offBracket = humanBracket((sleep?.seconds ?: 0) + (offline?.seconds ?: 0)),
+                        sleepBracket = humanBracket(sleep?.seconds ?: 0),
+                    )
+                }
+            }
             if (content.rhythm.hourly.isNotEmpty()) item { Reveal("tape") { TapeCard(content.rhythm) } }
+            content.facts.untouchableHour?.let { h ->
+                item {
+                    Reveal("untouchable") {
+                        StampCard("THE UNTOUCHABLE HOUR", hourRange(h), remember(h) { untouchableCaption(hourRange(h)) }, alignEnd = true)
+                    }
+                }
+            }
         }
 
         // ACT III — HOW IT WAS SPENT: the patterns, one stamp at a time (night only).
@@ -274,9 +328,25 @@ fun TodayScreen(
                     itemKey = "plate3",
                 )
             }
-            // Re-homed for the statement: the biggest holding + the lobby take their narrative seats.
-            item { Reveal("offphone-n") { OffPhoneCard(sleep, offline) } }
-            if (content.homeSeconds >= 15 * 60) item { Reveal("home-n") { HomeScreenCard(content.homeSeconds) } }
+            if (content.facts.doormanLabel != null && content.facts.doormanUnlocks >= 5) {
+                item {
+                    Reveal("doorman") {
+                        DoormanCard(content.facts.doormanLabel!!, content.facts.doormanIcon, content.facts.doormanCount, content.facts.doormanUnlocks)
+                    }
+                }
+            }
+            if (content.facts.boomerangLabel != null) {
+                item {
+                    Reveal("boomerang") {
+                        StampCard(
+                            "THE BOOMERANG",
+                            content.facts.boomerangCount.toString(),
+                            remember { boomerangCaption(content.facts.boomerangLabel!!, content.facts.boomerangCount) },
+                            alignEnd = true,
+                        )
+                    }
+                }
+            }
         }
         if (night && content.sessions.sessions >= 5) {
             item {
@@ -286,7 +356,20 @@ fun TodayScreen(
                         content.sessions.sessions.toString(),
                         remember { sittingsCaption(content.sessions.sessions, humanBracket(content.sessions.averageSeconds)) },
                         alignEnd = false,
+                        sub = content.facts.medianSitSec.takeIf { it > 0 }?.let { medianCaption(humanBracket(it)) },
                     )
+                }
+            }
+            if (content.facts.pickupMinutes.size >= 8) {
+                item {
+                    Reveal("barcodecard") {
+                        BarcodeCard(
+                            pickupMinutes = content.facts.pickupMinutes,
+                            pulseAvgSec = content.facts.pulseAvgSec,
+                            fastestSec = content.facts.pulseFastestSec,
+                            pickups = content.glance.pickups,
+                        )
+                    }
                 }
             }
         }
@@ -294,16 +377,7 @@ fun TodayScreen(
             item { Reveal("longsit") { LongSitCard(content.sessions) } }
         }
         if (showReflex) {
-            item {
-                Reveal("reflex") {
-                    StampCard(
-                        "REFLEX CHECKS",
-                        quick.toString(),
-                        remember { reflexCaption(quick, content.glance.pickups) },
-                        alignEnd = false,
-                    )
-                }
-            }
+            item { Reveal("reflex") { ReflexGridCard(quick, content.glance.pickups) } }
         }
         if (night && content.switches > 10) {
             item {
@@ -317,7 +391,30 @@ fun TodayScreen(
                 }
             }
         }
-        if (night && content.loaded && content.spentSeconds > 0) item { Reveal("verdict") { VerdictCard(content.awakePct) } }
+        if (night && content.facts.orbitTop2 != null && content.facts.orbitPct >= 50) {
+            item {
+                Reveal("orbit") {
+                    StampCard(
+                        "THE TWO-APP ORBIT",
+                        "${content.facts.orbitPct}%",
+                        remember { orbitCaption(content.facts.orbitPct, content.facts.orbitTop2!!) },
+                        alignEnd = false,
+                        sub = content.facts.windowShoppers.takeIf { it >= 4 }?.let { windowShoppersCaption(it) },
+                    )
+                }
+            }
+        }
+        content.facts.bench?.takeIf { night }?.let { b ->
+            item { Reveal("bench") { StampCard(b.label, b.figure, b.sentence, alignEnd = true) } }
+        }
+
+        // THE PEAK (~75%): the verdict, then the year — the two-punch, biggest air on the page.
+        if (night && content.loaded && content.spentSeconds > 0) {
+            item { Reveal("verdict") { WaffleVerdictCard(content.awakePct) } }
+            if (content.facts.yearDays > 0) {
+                item { Reveal("yearfieldcard") { YearFieldCard(content.facts.yearDays, humanBracket(content.spentSeconds)) } }
+            }
+        }
 
         // ACT IV — THE STATEMENT: the headliner, the allocation, the receipts, the sign-off (night only).
         if (night) {
@@ -349,14 +446,47 @@ fun TodayScreen(
                         appHoldings = appHoldings,
                         misc = content.misc,
                         loaded = content.loaded,
-                        expanded = ledgerExpanded,
+                        expanded = false,
                         firstLoad = firstLoad,
                         seen = seen.value,
-                        onToggle = { ledgerExpanded = !ledgerExpanded },
+                        onToggle = { showAllTxns = true },
                     )
                 }
             }
+            // THE WARM END (peak-end rule: never end on the peak number — end on the wink).
+            if (content.rhythm.lastLabel != null && content.facts.nightcapDurSec >= 120 && content.rhythm.lastClock != null) {
+                item {
+                    Reveal("nightcap") {
+                        StampCard(
+                            "THE NIGHTCAP",
+                            humanBracket(content.facts.nightcapDurSec),
+                            remember {
+                                nightcapCaption(content.rhythm.lastLabel!!, content.rhythm.lastClock!!, humanBracket(content.facts.nightcapDurSec))
+                            },
+                            alignEnd = false,
+                        )
+                    }
+                }
+            }
             item { Reveal("closer") { CloserCard(content.userName) } }
+        }
+    }
+
+    // The full ledger — a sheet that occupies the screen and drags down to collapse (founder interaction).
+    if (showAllTxns) {
+        androidx.compose.material3.ModalBottomSheet(
+            onDismissRequest = { showAllTxns = false },
+            sheetState = androidx.compose.material3.rememberModalBottomSheetState(skipPartiallyExpanded = true),
+            containerColor = DryftColors.Overlay,
+        ) {
+            LazyColumn(
+                Modifier.fillMaxWidth(),
+                contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 4.dp, bottom = 48.dp),
+            ) {
+                item { SectionRule("ALL TRANSACTIONS") }
+                items(appHoldings, key = { "sheet-${it.key}" }) { h -> LedgerRow(h) }
+                if (content.misc.isNotEmpty()) item { MiscGroup(content.misc) }
+            }
         }
     }
 }
@@ -782,7 +912,14 @@ private fun LongSitCard(s: SessionsUi) {
  * of the scroll never reads as a uniform list.
  */
 @Composable
-private fun StampCard(label: String, figure: String, caption: String, alignEnd: Boolean, figureColor: Color = DryftColors.TextHigh) {
+private fun StampCard(
+    label: String,
+    figure: String,
+    caption: String,
+    alignEnd: Boolean,
+    figureColor: Color = DryftColors.TextHigh,
+    sub: String? = null,
+) {
     val f = countUpFraction("st-$label")
     val shape = RoundedCornerShape(18.dp)
     val align = if (alignEnd) Alignment.End else Alignment.Start
@@ -808,6 +945,14 @@ private fun StampCard(label: String, figure: String, caption: String, alignEnd: 
             color = DryftColors.TextHigh.copy(alpha = 0.9f),
             textAlign = if (alignEnd) TextAlign.End else TextAlign.Start,
         )
+        if (sub != null) {
+            Text(
+                sub,
+                style = MaterialTheme.typography.bodyMedium,
+                color = DryftColors.TextMedium,
+                textAlign = if (alignEnd) TextAlign.End else TextAlign.Start,
+            )
+        }
     }
 }
 
@@ -858,33 +1003,6 @@ private fun TapeCard(r: RhythmUi) {
                 color = DryftColors.TextMedium,
             )
         }
-    }
-}
-
-/** The verdict — the day's most honest number, centered and big, stamped in the live accent. */
-@Composable
-private fun VerdictCard(pct: Int) {
-    val accent = LocalCircadianAccent.current
-    val caption = remember(pct / 10) { awakeShareCaption(pct) }
-    val f = countUpFraction("verdict")
-    val shape = RoundedCornerShape(26.dp)
-    Column(
-        Modifier.fillMaxWidth().clip(shape).background(DryftColors.Card).border(1.dp, Color.White.copy(alpha = 0.06f), shape).padding(vertical = 30.dp, horizontal = 22.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        Text("THE PHONE'S CUT OF YOUR WAKING HOURS", style = MaterialTheme.typography.labelSmall, color = DryftColors.TextFaint, textAlign = TextAlign.Center)
-        Text(
-            "${(pct * f).toInt()}%",
-            style = MaterialTheme.typography.displayLarge.copy(fontWeight = FontWeight.SemiBold),
-            color = accent,
-        )
-        Text(
-            caption,
-            style = MaterialTheme.typography.titleMedium.copy(fontFamily = SpaceGroteskFamily),
-            color = DryftColors.TextHigh.copy(alpha = 0.92f),
-            textAlign = TextAlign.Center,
-        )
     }
 }
 
@@ -1327,9 +1445,10 @@ private fun StampBadge(
  * surface, the unpressed wax stamp, a ghost "11" bleeding off the edge: something is clearly waiting.
  */
 @Composable
-private fun TeaserRow(isFirstDay: Boolean, minuteOfDay: Int) {
-    val line = remember(minuteOfDay >= 21 * 60) { teaserLine(isFirstDay, minuteOfDay) }
+private fun TeaserRow(isFirstDay: Boolean, minuteOfDay: Int, armed: Boolean, onOpenSeal: () -> Unit) {
+    val line = if (armed) "tap to seal the day and read it" else remember(minuteOfDay >= 21 * 60) { teaserLine(isFirstDay, minuteOfDay) }
     val label = when {
+        armed -> "THE STATEMENT IS READY"
         minuteOfDay >= 22 * 60 + 45 -> "SEALS IN ${TodayViewModel.SEAL_MINUTE - minuteOfDay}M — LAST ENTRIES POSTING"
         minuteOfDay >= 21 * 60 -> {
             val left = TodayViewModel.SEAL_MINUTE - minuteOfDay
@@ -1337,23 +1456,25 @@ private fun TeaserRow(isFirstDay: Boolean, minuteOfDay: Int) {
         }
         else -> "THE DAY'S STATEMENT · TONIGHT AT 11"
     }
-    // The teaser wears TONIGHT's colour, solid — a rich deep violet card (the 11 PM anchor, deepened just
-    // enough for off-white ink; gold stays reserved for the pressed seal itself).
+    // The teaser wears TONIGHT's colour. Before 11: a rich deep violet. At 11 it LIGHTS UP — the full
+    // bright anchor, and the tap (never the clock) opens the statement.
     val nightViolet = Color(CircadianAccent.accentAt(TodayViewModel.SEAL_MINUTE).toInt())
-    val cardColor = lerp(nightViolet, DryftColors.Base, 0.45f)
+    val cardColor = if (armed) nightViolet else lerp(nightViolet, DryftColors.Base, 0.45f)
     val shape = RoundedCornerShape(22.dp)
     Box(
         Modifier
             .fillMaxWidth()
             .clip(shape)
             .background(cardColor)
-            .border(1.dp, Color.White.copy(alpha = 0.10f), shape),
+            .border(1.dp, Color.White.copy(alpha = if (armed) 0.28f else 0.10f), shape)
+            .then(if (armed) Modifier.clickable(onClick = onOpenSeal) else Modifier),
     ) {
         // The ghost 11 — oversized, cropped by the card, whispering what's coming.
+        val ink = if (armed) Color(0xFF0C0D12) else DryftColors.TextHigh
         Text(
             "11",
             style = MaterialTheme.typography.displayLarge.copy(fontWeight = FontWeight.SemiBold, fontSize = 110.sp),
-            color = Color.White.copy(alpha = 0.10f),
+            color = ink.copy(alpha = 0.10f),
             maxLines = 1,
             softWrap = false,
             modifier = Modifier.align(Alignment.CenterEnd).offset(x = 18.dp),
@@ -1362,24 +1483,54 @@ private fun TeaserRow(isFirstDay: Boolean, minuteOfDay: Int) {
             Modifier.padding(horizontal = 18.dp, vertical = 18.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            StampBadge("11 PM", pressed = false, color = DryftColors.TextHigh)
+            StampBadge(if (armed) "SEAL" else "11 PM", pressed = armed, color = ink)
             Column(Modifier.padding(start = 14.dp)) {
-                Text(label, style = MaterialTheme.typography.labelMedium, color = DryftColors.TextHigh.copy(alpha = 0.85f))
+                Text(label, style = MaterialTheme.typography.labelMedium, color = ink.copy(alpha = 0.85f))
                 Spacer(Modifier.height(3.dp))
                 Text(
                     line,
                     style = MaterialTheme.typography.titleMedium.copy(fontFamily = SpaceGroteskFamily),
-                    color = DryftColors.TextHigh,
+                    color = ink,
                 )
             }
         }
     }
 }
 
+/** Yesterday's statement, always one tap away (ADR-0013: available for the day after). */
+@Composable
+private fun YesterdayRow(onOpen: () -> Unit) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(14.dp))
+            .clickable(onClick = onOpen)
+            .padding(vertical = 12.dp, horizontal = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        StampBadge("SEALED", pressed = true)
+        Text(
+            "Yesterday's statement",
+            style = MaterialTheme.typography.bodyLarge,
+            color = DryftColors.TextHigh,
+            modifier = Modifier.weight(1f).padding(start = 14.dp),
+        )
+        Text("read ›", style = MaterialTheme.typography.labelLarge, color = DryftColors.TextMedium)
+    }
+}
+
 /** Night's Act I object: the sealed hero — neutral surface, ghost date, the gold stamp, frozen figure. */
 @Composable
 private fun NightHeroCard(content: TodayContent) {
-    val date = remember { LocalDate.now().format(DateTimeFormatter.ofPattern("EEE d MMM")) }
+    // The statement's OWN date (yesterday's statement wears yesterday's date), and its close state.
+    val date = remember(content.dayStartMs) {
+        java.time.Instant.ofEpochMilli(if (content.dayStartMs > 0) content.dayStartMs else System.currentTimeMillis())
+            .atZone(java.time.ZoneId.systemDefault()).toLocalDate()
+            .format(DateTimeFormatter.ofPattern("EEE d MMM"))
+    }
+    val booksClosed = remember(content.dayStartMs) {
+        content.dayStartMs > 0 && content.dayStartMs + 86_400_000L <= System.currentTimeMillis()
+    }
     val shape = RoundedCornerShape(30.dp)
     Box(
         Modifier
@@ -1418,8 +1569,8 @@ private fun NightHeroCard(content: TodayContent) {
             Spacer(Modifier.height(20.dp))
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Column {
-                    Text("BOOKS CLOSE", style = MaterialTheme.typography.labelSmall, color = DryftColors.TextFaint)
-                    Text("MIDNIGHT", style = MaterialTheme.typography.titleSmall, color = DryftColors.TextHigh)
+                    Text(if (booksClosed) "BOOKS" else "BOOKS CLOSE", style = MaterialTheme.typography.labelSmall, color = DryftColors.TextFaint)
+                    Text(if (booksClosed) "CLOSED" else "MIDNIGHT", style = MaterialTheme.typography.titleSmall, color = DryftColors.TextHigh)
                 }
                 Spacer(Modifier.weight(1f))
                 Column(horizontalAlignment = Alignment.End) {
@@ -1432,12 +1583,14 @@ private fun NightHeroCard(content: TodayContent) {
                     Text(content.glance.quickChecks.toString(), style = MaterialTheme.typography.titleSmall, color = DryftColors.TextHigh)
                 }
             }
-            Spacer(Modifier.height(10.dp))
-            Text(
-                "late entries post to the receipts until midnight",
-                style = MaterialTheme.typography.labelSmall,
-                color = DryftColors.TextFaint,
-            )
+            if (!booksClosed) {
+                Spacer(Modifier.height(10.dp))
+                Text(
+                    "late entries post to the receipts until midnight",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = DryftColors.TextFaint,
+                )
+            }
         }
     }
 }
@@ -1520,6 +1673,261 @@ private fun Modifier.storyParallax(state: LazyListState, key: Any, factor: Float
     val item = info.visibleItemsInfo.firstOrNull { it.key == key } ?: return@graphicsLayer
     val viewportCenter = (info.viewportStartOffset + info.viewportEndOffset) / 2f
     translationY = ((item.offset + item.size / 2f) - viewportCenter) * -factor
+}
+
+// ————————————————— The signature visuals (blueprint: units over abstractions) —————————————————
+
+/** THE YEAR FIELD — 365 dots, [litDays] of them lit: a year you can see. The projection's picture. */
+@Composable
+private fun YearFieldCard(litDays: Int, spentBracket: String) {
+    val accent = LocalCircadianAccent.current
+    val caption = remember(litDays) { yearCaption(litDays) }
+    val f = countUpFraction("yearfield")
+    BeatCard("IF EVERY DAY LOOKED LIKE TODAY") {
+        Text("$litDays days", style = MaterialTheme.typography.displayMedium, color = accent)
+        Spacer(Modifier.height(6.dp))
+        val litNow = (litDays * f).toInt()
+        // 365 dots in 30 columns = 13 rows; aspect keeps every row visible at any width.
+        androidx.compose.foundation.Canvas(Modifier.fillMaxWidth().aspectRatio(30f / 13f)) {
+            val cols = 30
+            val gap = 3.dp.toPx()
+            val d = (size.width - gap * (cols - 1)) / cols
+            for (i in 0 until 365) {
+                val row = i / cols
+                val col = i % cols
+                drawCircle(
+                    color = if (i < litNow) accent else Color.White.copy(alpha = 0.10f),
+                    radius = d * 0.38f,
+                    center = androidx.compose.ui.geometry.Offset(col * (d + gap) + d / 2, row * (d + gap) + d / 2),
+                )
+            }
+        }
+        Text(
+            caption,
+            style = MaterialTheme.typography.titleMedium.copy(fontFamily = SpaceGroteskFamily),
+            color = DryftColors.TextHigh.copy(alpha = 0.94f),
+        )
+    }
+}
+
+/** THE VERDICT WAFFLE — the % of waking hours as a 10×10 grid filling cell by cell. The peak's picture. */
+@Composable
+private fun WaffleVerdictCard(pct: Int) {
+    val accent = LocalCircadianAccent.current
+    val caption = remember(pct / 10) { awakeShareCaption(pct) }
+    val f = countUpFraction("verdict")
+    val shape = RoundedCornerShape(26.dp)
+    Column(
+        Modifier.fillMaxWidth().clip(shape).background(DryftColors.Card).border(1.dp, Color.White.copy(alpha = 0.06f), shape).padding(vertical = 28.dp, horizontal = 22.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Text("THE PHONE'S CUT OF YOUR WAKING HOURS", style = MaterialTheme.typography.labelSmall, color = DryftColors.TextFaint, textAlign = TextAlign.Center)
+        Text(
+            "${(pct * f).toInt()}%",
+            style = MaterialTheme.typography.displayLarge.copy(fontWeight = FontWeight.SemiBold),
+            color = accent,
+        )
+        val litNow = (pct * f).toInt()
+        androidx.compose.foundation.Canvas(Modifier.size(190.dp)) {
+            val gap = 3.dp.toPx()
+            val cell = (size.width - gap * 9) / 10
+            val r = androidx.compose.ui.geometry.CornerRadius(2.dp.toPx())
+            for (i in 0 until 100) {
+                val row = i / 10
+                val col = i % 10
+                drawRoundRect(
+                    color = if (i < litNow) accent else Color.White.copy(alpha = 0.08f),
+                    topLeft = androidx.compose.ui.geometry.Offset(col * (cell + gap), row * (cell + gap)),
+                    size = androidx.compose.ui.geometry.Size(cell, cell),
+                    cornerRadius = r,
+                )
+            }
+        }
+        Text(
+            caption,
+            style = MaterialTheme.typography.titleMedium.copy(fontFamily = SpaceGroteskFamily),
+            color = DryftColors.TextHigh.copy(alpha = 0.94f),
+            textAlign = TextAlign.Center,
+        )
+    }
+}
+
+/** THE BARCODE — a tick for every pickup at its real time: the day's pulse, visible. */
+@Composable
+private fun BarcodeCard(pickupMinutes: List<Int>, pulseAvgSec: Long, fastestSec: Long, pickups: Int) {
+    val accent = LocalCircadianAccent.current
+    val caption = remember(pickups) {
+        if (pulseAvgSec > 0) pulseCaption(humanBracket(pulseAvgSec), fastestSec)
+        else "every tick is one pickup, placed at the minute it happened"
+    }
+    val f = countUpFraction("barcode")
+    BeatCard("THE BARCODE · ${pickups} PICKUPS") {
+        Spacer(Modifier.height(4.dp))
+        androidx.compose.foundation.Canvas(Modifier.fillMaxWidth().height(46.dp)) {
+            // baseline
+            drawRect(Color.White.copy(alpha = 0.12f), topLeft = androidx.compose.ui.geometry.Offset(0f, size.height - 1.dp.toPx()), size = androidx.compose.ui.geometry.Size(size.width, 1.dp.toPx()))
+            val sweep = 1440 * f
+            for (m in pickupMinutes) {
+                if (m > sweep) continue
+                val x = size.width * (m / 1440f)
+                drawRect(
+                    color = accent,
+                    topLeft = androidx.compose.ui.geometry.Offset(x, 6.dp.toPx()),
+                    size = androidx.compose.ui.geometry.Size(2.dp.toPx(), size.height - 12.dp.toPx()),
+                )
+            }
+        }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            for (axis in listOf("12 am", "6 am", "12 pm", "6 pm", "12 am")) {
+                Text(axis, style = MaterialTheme.typography.labelSmall, color = DryftColors.TextFaint)
+            }
+        }
+        Text(
+            caption,
+            style = MaterialTheme.typography.titleMedium.copy(fontFamily = SpaceGroteskFamily),
+            color = DryftColors.TextHigh.copy(alpha = 0.94f),
+        )
+    }
+}
+
+/** THE DOORMAN — ten unlock squares, N tinted, the app's icon beside: who answers the door. */
+@Composable
+private fun DoormanCard(label: String, icon: ImageBitmap?, count: Int, matched: Int) {
+    val accent = LocalCircadianAccent.current
+    val caption = remember(label) { doormanCaption(label, count, matched) }
+    val outOfTen = if (matched > 0) (count * 10 + matched / 2) / matched else 0
+    val f = countUpFraction("doorman")
+    BeatCard("THE DOORMAN") {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            androidx.compose.foundation.Canvas(Modifier.weight(1f).height(26.dp)) {
+                val gap = 5.dp.toPx()
+                val cell = (size.width - gap * 9) / 10
+                val litNow = (outOfTen * f).toInt()
+                val r = androidx.compose.ui.geometry.CornerRadius(4.dp.toPx())
+                for (i in 0 until 10) {
+                    drawRoundRect(
+                        color = if (i < litNow) accent else Color.White.copy(alpha = 0.10f),
+                        topLeft = androidx.compose.ui.geometry.Offset(i * (cell + gap), (size.height - cell) / 2),
+                        size = androidx.compose.ui.geometry.Size(cell, cell),
+                        cornerRadius = r,
+                    )
+                }
+            }
+            if (icon != null) {
+                Spacer(Modifier.width(12.dp))
+                Image(icon, null, Modifier.size(34.dp).clip(RoundedCornerShape(10.dp)))
+            }
+        }
+        Text(
+            caption,
+            style = MaterialTheme.typography.titleMedium.copy(fontFamily = SpaceGroteskFamily),
+            color = DryftColors.TextHigh.copy(alpha = 0.94f),
+        )
+    }
+}
+
+/** THE REFLEX DOT GRID — one dot per pickup, the quick-checks lit: countable reflexes. */
+@Composable
+private fun ReflexGridCard(quick: Int, pickups: Int) {
+    val accent = LocalCircadianAccent.current
+    val caption = remember(quick) { reflexCaption(quick, pickups) }
+    val f = countUpFraction("reflexgrid")
+    val total = pickups.coerceAtMost(120)
+    val lit = quick.coerceAtMost(total)
+    BeatCard("REFLEX CHECKS") {
+        Spacer(Modifier.height(2.dp))
+        val rows = (total + 19) / 20
+        // Pitch derives from width; aspect keeps all rows visible.
+        androidx.compose.foundation.Canvas(Modifier.fillMaxWidth().aspectRatio(20f / rows.coerceAtLeast(1))) {
+            val cols = 20
+            val gap = 4.dp.toPx()
+            val d = (size.width - gap * (cols - 1)) / cols
+            val litNow = (lit * f).toInt()
+            for (i in 0 until total) {
+                val row = i / cols
+                val col = i % cols
+                drawCircle(
+                    color = if (i < litNow) accent else Color.White.copy(alpha = 0.12f),
+                    radius = d * 0.32f,
+                    center = androidx.compose.ui.geometry.Offset(col * (d + gap) + d / 2, row * (d + gap) + d / 2),
+                )
+            }
+        }
+        Text(
+            caption,
+            style = MaterialTheme.typography.titleMedium.copy(fontFamily = SpaceGroteskFamily),
+            color = DryftColors.TextHigh.copy(alpha = 0.94f),
+        )
+    }
+}
+
+/** THE DAY-STRIP — midnight→midnight in three tones; the best break glows gold. Four facts, one picture. */
+@Composable
+private fun DayStripCard(
+    hourly: List<Long>,
+    sleepStartMin: Int,
+    sleepEndMin: Int,
+    breakStartMin: Int?,
+    breakSeconds: Long,
+    offBracket: String,
+    sleepBracket: String,
+) {
+    val accent = LocalCircadianAccent.current
+    val night = Color(0xFF7476E0)
+    val f = countUpFraction("daystrip")
+    BeatCard("THE SHAPE OF THE DAY") {
+        Spacer(Modifier.height(4.dp))
+        androidx.compose.foundation.Canvas(Modifier.fillMaxWidth().height(40.dp)) {
+            val w = size.width
+            val stripH = 14.dp.toPx()
+            val top = 4.dp.toPx()
+            fun minuteInSleep(m: Int): Boolean =
+                if (sleepStartMin <= sleepEndMin) m in sleepStartMin..sleepEndMin
+                else m >= sleepStartMin || m <= sleepEndMin
+            // 96 quarter-hour cells, coloured by what owned that slice.
+            val cells = 96
+            val sweep = cells * f
+            for (i in 0 until cells) {
+                if (i > sweep) break
+                val midMinute = i * 15 + 7
+                val hour = midMinute / 60
+                val screenSec = hourly.getOrElse(hour) { 0L }
+                val c = when {
+                    screenSec >= 900 -> accent                       // a screen-heavy slice
+                    minuteInSleep(midMinute) -> night.copy(alpha = 0.55f)
+                    else -> Color.White.copy(alpha = 0.10f)          // offline world
+                }
+                val x = w * (i / cells.toFloat())
+                drawRect(c, topLeft = androidx.compose.ui.geometry.Offset(x, top), size = androidx.compose.ui.geometry.Size(w / cells - 1.dp.toPx(), stripH))
+            }
+            // the best break — a gold underline across its span
+            if (breakStartMin != null && breakSeconds > 0) {
+                val bx = w * (breakStartMin / 1440f)
+                val bw = w * ((breakSeconds / 60f) / 1440f)
+                drawRect(
+                    Color(0xFFC9A96A),
+                    topLeft = androidx.compose.ui.geometry.Offset(bx, top + stripH + 5.dp.toPx()),
+                    size = androidx.compose.ui.geometry.Size(bw.coerceAtLeast(3.dp.toPx()), 3.dp.toPx()),
+                )
+            }
+        }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            for (axis in listOf("12 am", "6 am", "12 pm", "6 pm", "12 am")) {
+                Text(axis, style = MaterialTheme.typography.labelSmall, color = DryftColors.TextFaint)
+            }
+        }
+        Text(
+            "screen in colour, sleep in indigo, the world in grey — the gold line is your best break",
+            style = MaterialTheme.typography.bodyMedium.copy(fontFamily = SpaceGroteskFamily),
+            color = DryftColors.TextMedium,
+        )
+        Text(
+            "off the phone $offBracket · $sleepBracket of it asleep",
+            style = MaterialTheme.typography.titleMedium.copy(fontFamily = SpaceGroteskFamily),
+            color = DryftColors.TextHigh.copy(alpha = 0.94f),
+        )
+    }
 }
 
 /** Greeting in white, with the user's name colored (the accent, which shifts through the day). */

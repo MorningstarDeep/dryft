@@ -1,5 +1,7 @@
 package com.dryft.ui.today
 
+import com.dryft.core.domain.today.humanBracket
+
 /**
  * The dry-wit personality of Today (product-spec §10): the "most time spent" app gets a caption that
  * reacts to *what* the app is (time-sink vs productive) AND *how much* the day cost — a gentle roast, a
@@ -98,6 +100,91 @@ internal fun sittingsCaption(sits: Int, avg: String): String = listOf(
     "$sits separate sits today, about $avg each",
     "you and the phone properly sat down $sits times, averaging $avg",
     "$sits sittings on the books, $avg apiece",
+).random()
+
+/** The hook: how old the day was when the phone joined it. */
+internal fun wakeTouchCaption(min: Int): String = when {
+    min <= 5 -> listOf(
+        "your day was $min minutes old when the phone joined it",
+        "the phone was in your hand $min minutes after your sleep window ended",
+    ).random()
+    min <= 30 -> listOf(
+        "$min phone-free minutes before the day's first transaction — not bad",
+        "the day ran $min minutes before the phone got a word in",
+    ).random()
+    else -> listOf(
+        "a full ${humanBracket(min * 60L)} awake before the phone joined — genuinely rare",
+        "the phone waited ${humanBracket(min * 60L)} this morning; respect",
+    ).random()
+}
+
+/** The doorman — the app that greets you after unlocking. */
+internal fun doormanCaption(app: String, count: Int, matched: Int): String = listOf(
+    "$count of $matched unlocks went straight to $app — the doorman of your phone",
+    "$app answered the door on $count of your $matched unlocks",
+    "unlock, $app, repeat: $count times out of $matched today",
+).random()
+
+/** The boomerang — the app you kept coming back to. */
+internal fun boomerangCaption(app: String, n: Int): String = listOf(
+    "you came back to $app $n separate times today",
+    "$n visits to $app — the ledger's most reopened account",
+    "$app: closed and reopened $n times, like a fridge",
+).random()
+
+/** The nightcap — the last sitting of the day. */
+internal fun nightcapCaption(app: String, clock: String, bracket: String): String = listOf(
+    "the day signed off with $bracket of $app at $clock",
+    "last entry: $app, $clock — a $bracket nightcap",
+    "$app closed the books at $clock, $bracket on the tab",
+).random()
+
+/** The pulse — how long the phone ever waited. */
+internal fun pulseCaption(avgBracket: String, fastestSec: Long): String = listOf(
+    "on average the phone waited $avgBracket between pickups; once, only ${fastestSec}s",
+    "the longest the phone sat ignored, on average: $avgBracket — its shortest wait, ${fastestSec}s",
+    "pickups came about every $avgBracket; the quickest return took ${fastestSec} seconds",
+).random()
+
+/** The two-app orbit. */
+internal fun orbitCaption(pct: Int, apps: String): String = listOf(
+    "$pct% of your screen time lived in just two apps — $apps",
+    "two apps ($apps) took $pct% of the whole day",
+    "$apps between them: $pct% of everything",
+).random()
+
+/** The window-shoppers — the under-a-minute apps. */
+internal fun windowShoppersCaption(n: Int): String = listOf(
+    "$n apps got under a minute — browsed, not bought",
+    "$n apps were opened and abandoned inside a minute",
+    "the rounding errors: $n apps, less than a minute each",
+).random()
+
+/** The untouchable hour. */
+internal fun untouchableCaption(range: String): String = listOf(
+    "$range — the one hour the phone never won",
+    "not a single second of screen between $range",
+    "$range passed entirely off the books",
+).random()
+
+/** The year projection — the day's biggest realization. */
+internal fun yearCaption(days: Int): String = listOf(
+    "at today's pace, that's $days full days of this year on this screen",
+    "today × 365 = $days days — the arithmetic doesn't blink",
+    "run today for a year and the screen collects $days entire days",
+).random()
+
+/** Escalations — quick checks that became sittings. */
+internal fun escalationsCaption(n: Int): String = listOf(
+    "$n quick checks quietly became full sittings",
+    "$n \"just checking\" moments ran long today",
+    "the ledger caught $n check-ins that turned into stays",
+).random()
+
+/** The median sit — the honesty stat. */
+internal fun medianCaption(bracket: String): String = listOf(
+    "half your sits lasted under $bracket — the binges skew the rest",
+    "the typical sit: $bracket, whatever the average claims",
 ).random()
 
 /** The best break — the start time and how long freedom lasted. */

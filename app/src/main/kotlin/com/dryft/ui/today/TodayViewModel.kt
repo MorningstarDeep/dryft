@@ -14,9 +14,12 @@ import com.dryft.core.domain.repo.LedgerRepository
 import com.dryft.core.domain.repo.SettingsRepository
 import com.dryft.core.domain.time.Clock
 import com.dryft.core.domain.time.DayBoundaries.Companion.MILLIS_PER_DAY
+import com.dryft.core.domain.model.SleepWindow
 import com.dryft.core.domain.today.Category
+import com.dryft.core.domain.today.DayPart
 import com.dryft.core.domain.today.atAGlance
 import com.dryft.core.domain.today.busiestHour
+import com.dryft.core.domain.today.humanBracket
 import com.dryft.core.domain.today.sessionStats
 import com.dryft.core.domain.today.topAppsPerCategory
 import com.dryft.core.domain.today.todayHoldings
@@ -108,6 +111,43 @@ data class CategoryRowUi(
     val topApps: List<CatApp>,
 )
 
+/** A rotating bench fact — at most one joins the statement per night (rarity keeps the edit fresh). */
+data class BenchFact(val label: String, val figure: String, val sentence: String)
+
+/** The day-facts (docs/plans/2026-07-05-day-facts-catalog.md), resolved and ready to narrate. */
+data class FactsUi(
+    val wakeToTouchMin: Int?,
+    val doormanLabel: String?,
+    val doormanIcon: ImageBitmap?,
+    val doormanCount: Int,
+    val doormanUnlocks: Int,
+    val boomerangLabel: String?,
+    val boomerangIcon: ImageBitmap?,
+    val boomerangCount: Int,
+    val nightcapDurSec: Long,
+    val pulseAvgSec: Long,
+    val pulseFastestSec: Long,
+    val pickupMinutes: List<Int>,
+    val escalations: Int,
+    val orbitPct: Int,
+    val orbitTop2: String?,
+    val windowShoppers: Int,
+    val untouchableHour: Int?,
+    val yearDays: Int,
+    val medianSitSec: Long,
+    val bestBreakStartMin: Int?,
+    val sleepStartMin: Int,
+    val sleepEndMin: Int,
+    val bench: BenchFact?,
+) {
+    companion object {
+        val EMPTY = FactsUi(
+            null, null, null, 0, 0, null, null, 0, 0, 0, 0,
+            emptyList(), 0, 0, null, 0, null, 0, 0, null, 1380, 420, null,
+        )
+    }
+}
+
 /**
  * The slow-changing content (holdings, footer, name…). Deliberately excludes the per-second countdown —
  * that lives in [TodayViewModel.remainingSeconds] so the ticking odometer recomposes alone and the rest
@@ -134,6 +174,7 @@ data class TodayContent(
     val bestBreakSeconds: Long,
     val switches: Int,
     val awakePct: Int, // spent ÷ awake, percent
+    val facts: FactsUi,
 )
 
 /**
@@ -157,11 +198,12 @@ private data class Snapshot(
     val bestBreakSeconds: Long,
     val switches: Int,
     val awakePct: Int,
+    val facts: FactsUi,
 ) {
     companion object {
         val EMPTY = Snapshot(
             false, 0L, emptyList(), GlanceUi(null, 0, 0, 0, null, 0), 0, emptyList(), 0, emptyList(),
-            RhythmUi.EMPTY, SessionsUi.EMPTY, emptyList(), null, 0, 0, 0,
+            RhythmUi.EMPTY, SessionsUi.EMPTY, emptyList(), null, 0, 0, 0, FactsUi.EMPTY,
         )
     }
 }
@@ -237,6 +279,7 @@ class TodayViewModel @Inject constructor(
                 bestBreakSeconds = snap.bestBreakSeconds,
                 switches = snap.switches,
                 awakePct = snap.awakePct,
+                facts = snap.facts,
             )
         }.distinctUntilChanged().stateIn(
             viewModelScope,
@@ -244,6 +287,7 @@ class TodayViewModel @Inject constructor(
             TodayContent(
                 granted.value, 0, emptyList(), Snapshot.EMPTY.glance, false, false, 0L, "",
                 emptyList(), 0, emptyList(), RhythmUi.EMPTY, SessionsUi.EMPTY, emptyList(), null, 0, 0, 0,
+                FactsUi.EMPTY,
             ),
         )
 
@@ -267,20 +311,37 @@ class TodayViewModel @Inject constructor(
     private val preview = MutableStateFlow(false)
     private val previewSealed = MutableStateFlow(false)
 
+    // The ritual NEVER auto-plays (founder): at 23:00 the teaser ARMS; tapping it requests the seal.
+    private val sealRequested = MutableStateFlow(false)
+
     fun setPreview(active: Boolean) {
         preview.value = active
         if (!active) previewSealed.value = false // next preview replays the ritual
     }
 
-    /** Day = lean live view · Sealing = the ritual is owed · Night = the sealed statement. */
+    /** The armed teaser was tapped — open the statement (plays the ritual, then night mode). */
+    fun openSeal() {
+        sealRequested.value = true
+    }
+
+    private data class SealFlags(val preview: Boolean, val previewSealed: Boolean, val requested: Boolean)
+
+    private val sealFlags =
+        combine(preview, previewSealed, sealRequested) { p, ps, r -> SealFlags(p, ps, r) }
+
+    /** Day = lean live view (teaser arms at 23:00) · Sealing = ritual (tap-invited) · Night = the statement. */
     val mode: StateFlow<TodayMode> =
-        combine(content, settings.lastSealDay, minuteOfDay, preview, previewSealed) { c, sealDay, minute, prev, prevSealed ->
+        combine(content, settings.lastSealDay, minuteOfDay, sealFlags) { c, sealDay, minute, f ->
             when {
-                prev -> if (prevSealed) TodayMode.NIGHT else TodayMode.SEALING
+                f.preview -> if (f.previewSealed) TodayMode.NIGHT else TodayMode.SEALING
                 minute < SEAL_MINUTE -> TodayMode.DAY
                 else -> {
                     val dayStart = if (c.loaded) c.dayStartMs else localDayStartMs(clock.nowMs())
-                    if (sealDay == dayStart) TodayMode.NIGHT else TodayMode.SEALING
+                    when {
+                        sealDay == dayStart -> TodayMode.NIGHT
+                        f.requested -> TodayMode.SEALING
+                        else -> TodayMode.DAY // armed — waits for the tap, never yanks
+                    }
                 }
             }
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), TodayMode.DAY)
@@ -291,8 +352,75 @@ class TodayViewModel @Inject constructor(
             previewSealed.value = true
             return
         }
+        sealRequested.value = false
         val dayStart = content.value.dayStartMs.takeIf { it > 0 } ?: localDayStartMs(clock.nowMs())
         viewModelScope.launch { settings.setLastSealDay(dayStart) }
+    }
+
+    /** Yesterday's sealed statement — same mapper, yesterday's ledger (available all day, ADR-0013). */
+    val yesterdayContent: StateFlow<TodayContent> = run {
+        val yStart = localDayStartMs(clock.nowMs()) - 86_400_000L
+        combine(
+            repo.ledger(yStart).map { buildSnapshot(it) }.flowOn(Dispatchers.Default),
+            settings.userName,
+        ) { snap, name ->
+            TodayContent(
+                granted = true, spentSeconds = snap.spentSeconds, holdings = snap.holdings,
+                glance = snap.glance, isFirstDay = false,
+                loaded = snap.loaded && snap.spentSeconds > 0,
+                dayStartMs = yStart, userName = name, categories = snap.categories,
+                homeSeconds = snap.homeSeconds, misc = snap.misc, rhythm = snap.rhythm,
+                sessions = snap.sessions, chapters = snap.chapters,
+                bestBreakClock = snap.bestBreakClock, bestBreakSeconds = snap.bestBreakSeconds,
+                switches = snap.switches, awakePct = snap.awakePct, facts = snap.facts,
+            )
+        }.stateIn(
+            viewModelScope,
+            SharingStarted.WhileSubscribed(5_000),
+            TodayContent(
+                true, 0, emptyList(), Snapshot.EMPTY.glance, false, false, 0L, "",
+                emptyList(), 0, emptyList(), RhythmUi.EMPTY, SessionsUi.EMPTY, emptyList(), null, 0, 0, 0,
+                FactsUi.EMPTY,
+            ),
+        )
+    }
+
+    private val sleepWindowState =
+        settings.sleepWindow.stateIn(viewModelScope, SharingStarted.Eagerly, SleepWindow(1380, 420))
+
+    private fun sleepWindowEndMinute(): Int = sleepWindowState.value.endMinute
+
+    /** The rotating bench: at most ONE of these joins the statement per night (rarity — blueprint). */
+    private fun benchFact(ledger: DayLedger, wakeHour: Int?): BenchFact? {
+        val candidates = buildList {
+            val morning = ledger.parts.firstOrNull { it.part == DayPart.MORNING }?.seconds ?: 0
+            val evening = (ledger.parts.firstOrNull { it.part == DayPart.EVENING }?.seconds ?: 0) +
+                (ledger.parts.firstOrNull { it.part == DayPart.NIGHT }?.seconds ?: 0)
+            if (morning >= 300 && evening >= 300) {
+                val ratio = evening.toFloat() / morning
+                if (ratio >= 1.5f) {
+                    add(BenchFact("AFTER DARK", "%.1f×".format(ratio), "after 5 pm you spent %.1f× your morning".format(ratio)))
+                } else if (ratio <= 0.67f) {
+                    add(BenchFact("MORNING PERSON", "%.1f×".format(1 / ratio), "your morning outspent the whole evening, %.1f to 1".format(1 / ratio)))
+                }
+            }
+            ledger.loyalty?.let { l ->
+                if (l.runLength >= 3) {
+                    add(BenchFact("LOYALTY STREAK", "${l.runLength}", "${resolver.resolve(l.pkg).label} held you for ${l.runLength} sittings in a row"))
+                }
+            }
+            if (wakeHour != null) {
+                val firstHour = ledger.hourlySeconds.getOrElse(wakeHour) { 0L }
+                if (firstHour >= 300) {
+                    add(BenchFact("THE FIRST HOUR", humanBracket(firstHour), "your first waking hour: ${humanBracket(firstHour)} phone, ${humanBracket(3600 - firstHour)} world"))
+                }
+            }
+            if (ledger.screenStreakSec >= 45 * 60) {
+                add(BenchFact("THE MARATHON", humanBracket(ledger.screenStreakSec), "${humanBracket(ledger.screenStreakSec)} without the screen once going dark"))
+            }
+        }
+        if (candidates.isEmpty()) return null
+        return candidates[((ledger.dayStartMs / 86_400_000L) % candidates.size).toInt()]
     }
 
     companion object {
@@ -427,6 +555,47 @@ class TodayViewModel @Inject constructor(
         }
         val sleepSec = ledger.buckets.firstOrNull { it.kind == BucketKind.SLEEP }?.seconds ?: 0
         val awake = (ledger.elapsedSeconds - sleepSec).coerceAtLeast(1)
+
+        // ——— The day-facts (blueprint) ———
+        val realMerchants = ledger.merchants.filter { it.pkg in launchablePkgs && !isSystemPkg(it.pkg) }
+        val boomerang = realMerchants.maxByOrNull { it.sessionCount }?.takeIf { it.sessionCount >= 3 }
+        val mainApps = holdings.filter { it.kind == BucketKind.APP } // resolved: label + seconds
+        val top2 = mainApps.take(2)
+        val orbitPct = if (spent > 0 && top2.size == 2) ((top2.sumOf { it.seconds }) * 100 / spent).toInt() else 0
+        val wakeHour = ledger.firstOpen?.let { ((it.timestampMs - ledger.dayStartMs) / 3_600_000L).toInt() }
+        // For a past day (yesterday's statement) the whole 24h counts; for today, only hours so far.
+        val nowHour = if (ledger.dayStartMs == localDayStartMs(clock.nowMs())) LocalTime.now().hour else 24
+        val untouchable = if (wakeHour != null && nowHour - wakeHour >= 4) {
+            (wakeHour + 1 until nowHour).firstOrNull { h -> ledger.hourlySeconds.getOrElse(h) { 1L } == 0L }
+        } else null
+        val bench = benchFact(ledger, wakeHour)
+        val facts = FactsUi(
+            wakeToTouchMin = rhythm.firstMinute?.let { fm ->
+                (fm - sleepWindowEndMinute()).takeIf { it in 0..600 }
+            },
+            doormanLabel = ledger.doorman?.pkg?.let { resolver.resolve(it).label },
+            doormanIcon = ledger.doorman?.pkg?.let { resolver.resolve(it).icon },
+            doormanCount = ledger.doorman?.count ?: 0,
+            doormanUnlocks = ledger.doorman?.unlocksMatched ?: 0,
+            boomerangLabel = boomerang?.pkg?.let { resolver.resolve(it).label },
+            boomerangIcon = boomerang?.pkg?.let { resolver.resolve(it).icon },
+            boomerangCount = boomerang?.sessionCount ?: 0,
+            nightcapDurSec = ledger.lastOpenDurSec,
+            pulseAvgSec = ledger.pulse?.averageGapSeconds ?: 0,
+            pulseFastestSec = ledger.pulse?.fastestRepickupSeconds ?: 0,
+            pickupMinutes = ledger.pickupMinutes,
+            escalations = ledger.escalations,
+            orbitPct = orbitPct,
+            orbitTop2 = top2.takeIf { it.size == 2 }?.joinToString(" + ") { it.label },
+            windowShoppers = mainApps.count { it.seconds in 1..59 },
+            untouchableHour = untouchable,
+            yearDays = ((spent * 365) / 86_400L).toInt(),
+            medianSitSec = ledger.medianSitSec,
+            bestBreakStartMin = ledger.bestBreak?.startMs?.let { ((it - ledger.dayStartMs) / 60_000L).toInt().coerceIn(0, 1439) },
+            sleepStartMin = sleepWindowState.value.startMinute,
+            sleepEndMin = sleepWindowState.value.endMinute,
+            bench = bench,
+        )
         return Snapshot(
             loaded = true, dayStartMs = ledger.dayStartMs, holdings = holdings, glance = glance,
             spentSeconds = spent, categories = categories, homeSeconds = homeSeconds, misc = misc,
@@ -436,6 +605,7 @@ class TodayViewModel @Inject constructor(
             bestBreakSeconds = ledger.bestBreak?.seconds ?: 0,
             switches = ledger.rapidSwitches,
             awakePct = (spent * 100 / awake).toInt().coerceIn(0, 100),
+            facts = facts,
         )
     }
 
