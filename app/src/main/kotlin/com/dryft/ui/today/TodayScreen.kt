@@ -490,6 +490,36 @@ fun TodayScreen(
     }
 }
 
+/**
+ * A ghost watermark figure that is ALWAYS whole: one line, auto-shrunk to fit its space — never "12:0/0",
+ * never "Mornin/g" (founder). Decorative only.
+ */
+@Composable
+private fun GhostFigure(
+    text: String,
+    maxSize: androidx.compose.ui.unit.TextUnit,
+    color: Color,
+    modifier: Modifier = Modifier,
+    align: TextAlign = TextAlign.End,
+) {
+    androidx.compose.foundation.text.BasicText(
+        text = text,
+        style = MaterialTheme.typography.displayLarge.copy(
+            fontWeight = FontWeight.SemiBold,
+            fontSize = maxSize,
+            textAlign = align,
+            color = color,
+        ),
+        maxLines = 1,
+        autoSize = androidx.compose.foundation.text.TextAutoSize.StepBased(
+            minFontSize = 20.sp,
+            maxFontSize = maxSize,
+            stepSize = 2.sp,
+        ),
+        modifier = modifier,
+    )
+}
+
 // Beats that have already told their story — reveals/count-ups fire ONCE (page-turns, not fidgets).
 // Process-lifetime; resets when the day rolls over. ponytail: file-private singleton, one screen owns it.
 private val storySeen = androidx.compose.runtime.mutableStateOf(setOf<String>())
@@ -817,13 +847,12 @@ private fun ChapterCard(ch: ChapterUi) {
             .background(page)
             .border(1.dp, Color.White.copy(alpha = 0.09f), shape),
     ) {
-        // The chapter's name, huge and ghosted — the page knows what hour it is. Wraps, never clips.
-        Text(
+        // The chapter's name, huge and ghosted — always whole, set across the full page width.
+        GhostFigure(
             ch.label.uppercase(),
-            style = MaterialTheme.typography.displayLarge.copy(fontWeight = FontWeight.SemiBold, fontSize = 64.sp, lineHeight = 62.sp),
+            maxSize = 64.sp,
             color = Color.White.copy(alpha = 0.06f),
-            textAlign = TextAlign.End,
-            modifier = Modifier.align(Alignment.TopEnd).padding(start = 120.dp, end = 8.dp, top = 2.dp),
+            modifier = Modifier.align(Alignment.TopEnd).fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp),
         )
         Column(Modifier.padding(22.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text(
@@ -1169,13 +1198,12 @@ private fun ShareCard(fact: ShareFactUi, onShare: () -> Unit) {
             .background(page)
             .border(1.dp, ink.copy(alpha = 0.10f), shape),
     ) {
-        // The ghost figure — huge, tone-on-tone, fully inside the card (wraps, never clips).
-        Text(
+        // The ghost figure — huge, tone-on-tone, whole across the card's full width.
+        GhostFigure(
             fact.figure,
-            style = MaterialTheme.typography.displayLarge.copy(fontWeight = FontWeight.Bold, fontSize = 80.sp, lineHeight = 78.sp),
+            maxSize = 80.sp,
             color = ink.copy(alpha = 0.08f),
-            textAlign = TextAlign.End,
-            modifier = Modifier.align(Alignment.BottomEnd).padding(start = 40.dp, end = 10.dp, bottom = 44.dp),
+            modifier = Modifier.align(Alignment.BottomEnd).fillMaxWidth().padding(horizontal = 10.dp).padding(bottom = 44.dp),
         )
         Column(Modifier.fillMaxSize().padding(22.dp)) {
             // Label chip — the document tag.
@@ -1581,11 +1609,12 @@ private fun SealingRitual(spentSeconds: Long, onDone: () -> Unit) {
                     .border(1.dp, Color.White.copy(alpha = 0.08f), shape)
                     .padding(24.dp),
             ) {
-                Text(
+                GhostFigure(
                     date.uppercase(),
-                    style = MaterialTheme.typography.displayLarge.copy(fontWeight = FontWeight.SemiBold, lineHeight = 58.sp),
+                    maxSize = 56.sp,
                     color = Color.White.copy(alpha = 0.08f * phase(0.43f, 0.55f)),
-                    modifier = Modifier.align(Alignment.TopStart).padding(top = 6.dp, end = 8.dp), // wraps, never clips
+                    align = TextAlign.Start,
+                    modifier = Modifier.align(Alignment.TopStart).fillMaxWidth().padding(top = 6.dp),
                 )
                 Column {
                     Box {
@@ -1756,11 +1785,12 @@ private fun NightHeroCard(content: TodayContent) {
             .border(1.dp, Color.White.copy(alpha = 0.08f), shape)
             .padding(24.dp),
     ) {
-        Text(
+        GhostFigure(
             date.uppercase(),
-            style = MaterialTheme.typography.displayLarge.copy(fontWeight = FontWeight.SemiBold, lineHeight = 58.sp),
+            maxSize = 56.sp,
             color = Color.White.copy(alpha = 0.06f),
-            modifier = Modifier.align(Alignment.TopStart).padding(top = 4.dp, end = 8.dp), // wraps, never clips
+            align = TextAlign.Start,
+            modifier = Modifier.align(Alignment.TopStart).padding(top = 4.dp, end = 8.dp).fillMaxWidth(),
         )
         StampBadge(date, pressed = true, modifier = Modifier.align(Alignment.TopEnd))
         Column {
@@ -1833,15 +1863,15 @@ private fun ActPlate(
             .height(200.dp)
             .background(color),
     ) {
-        Text(
+        GhostFigure(
             ghost,
-            style = MaterialTheme.typography.displayLarge.copy(fontWeight = FontWeight.SemiBold, fontSize = 92.sp, lineHeight = 88.sp),
+            maxSize = 92.sp,
             color = ink.copy(alpha = 0.12f),
-            textAlign = TextAlign.End,
-            // Fully visible (founder): inside the plate, wrapping to the next line rather than clipping.
+            // The full plate width — the figure sets as large as one whole line allows.
             modifier = Modifier
                 .align(Alignment.CenterEnd)
-                .padding(start = 150.dp, end = 14.dp)
+                .fillMaxWidth()
+                .padding(horizontal = 14.dp)
                 .storyParallax(listState, itemKey, ghostFactor),
         )
         Column(
