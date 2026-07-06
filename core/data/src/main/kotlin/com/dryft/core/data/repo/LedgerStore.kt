@@ -45,7 +45,10 @@ class RoomLedgerStore @Inject constructor(
         )
         dao.upsertMerchants(
             ledger.merchants.map {
-                MerchantDailyEntity(dayStartMs, it.pkg, it.foregroundSeconds, it.sessionCount, it.longestSessionSec, it.quickCheckCount)
+                MerchantDailyEntity(
+                    dayStartMs, it.pkg, it.foregroundSeconds, it.sessionCount, it.longestSessionSec,
+                    it.quickCheckCount, it.openMinutes.joinToString(","),
+                )
             },
         )
         dao.upsertSummary(
@@ -86,7 +89,12 @@ class RoomLedgerStore @Inject constructor(
                 dayStartMs = dayStartMs,
                 elapsedSeconds = s?.elapsedSeconds ?: 0,
                 buckets = b.map { DayBucket(BucketKind.valueOf(it.kind), it.appKey.ifEmpty { null }, it.seconds) },
-                merchants = m.map { MerchantTally(it.pkg, it.foregroundSeconds, it.sessionCount, it.longestSessionSec, it.quickCheckCount) },
+                merchants = m.map {
+                    MerchantTally(
+                        it.pkg, it.foregroundSeconds, it.sessionCount, it.longestSessionSec, it.quickCheckCount,
+                        it.opensCsv.takeIf { c -> c.isNotEmpty() }?.split(",")?.mapNotNull { v -> v.toIntOrNull() } ?: emptyList(),
+                    )
+                },
                 pickups = s?.pickups ?: 0,
                 quickChecks = s?.quickChecks ?: 0,
                 firstOpen = s?.firstOpenPkg?.let { pkg -> s.firstOpenMs?.let { AppMoment(pkg, it) } },

@@ -50,6 +50,7 @@ data class Holding(
     val seconds: Long,
     val isTop: Boolean,
     val brandColorArgb: Int? = null, // dominant colour of the app icon, for the "top app" card
+    val openMinutes: List<Int> = emptyList(), // when exactly it was opened (transactions dropdown)
 )
 
 /** The at-a-glance footer, labels resolved. */
@@ -95,13 +96,14 @@ enum class TodayMode { DAY, SEALING, NIGHT }
 /** An app inside a category card: label + icon + time. */
 data class CatApp(val label: String, val icon: ImageBitmap?, val seconds: Long)
 
-/** One chapter of the day's story (Morning/Afternoon/Evening/Night that actually happened). */
+/** One chapter of the day's story — all four always exist; [started] = its window has begun. */
 data class ChapterUi(
     val label: String,
     val seconds: Long,
     val topLabel: String?,
     val topIcon: ImageBitmap?,
     val topSeconds: Long,
+    val started: Boolean = true,
 )
 
 /** One category: its total + its top apps (resolved), for the WHERE IT WENT category cards. */
@@ -138,12 +140,18 @@ data class FactsUi(
     val bestBreakStartMin: Int?,
     val sleepStartMin: Int,
     val sleepEndMin: Int,
+    /** When the last session actually ENDED — the day's true sign-off. */
+    val dayEndClock: String?,
+    /** The sign-off crossed midnight — the day bled into the next one. */
+    val dayEndBled: Boolean,
+    /** First usage was already running AT midnight — the day started where yesterday ended. */
+    val startedAtMidnight: Boolean,
     val bench: BenchFact?,
 ) {
     companion object {
         val EMPTY = FactsUi(
             null, null, null, 0, 0, null, null, 0, 0, 0, 0,
-            emptyList(), 0, 0, null, 0, null, 0, 0, null, 1380, 420, null,
+            emptyList(), 0, 0, null, 0, null, 0, 0, null, 1380, 420, null, false, false, null,
         )
     }
 }
@@ -498,6 +506,7 @@ class TodayViewModel @Inject constructor(
                 seconds = b.seconds,
                 isTop = isTop,
                 brandColorArgb = if (b.kind == BucketKind.APP) dominantColorArgb(icon) else null,
+                openMinutes = ledger.merchants.firstOrNull { it.pkg == b.key }?.openMinutes ?: emptyList(),
             )
         }
         val holdings = main.mapIndexed { i, b -> toHolding(b, isTop = i == 0 && b.seconds > 0) }
@@ -548,10 +557,21 @@ class TodayViewModel @Inject constructor(
             longestBrandArgb = stats.longestPkg?.let { pkg -> holdings.firstOrNull { it.key == pkg }?.brandColorArgb },
             longestSeconds = stats.longestSeconds,
         )
-        // The day-story beats: chapters that actually happened, the best break, ping-pong, awake share.
-        val chapters = ledger.parts.filter { it.seconds > 0 }.map { p ->
+        // The day-story: ALL FOUR chapters always (founder) — upcoming ones read "still unwritten".
+        val isToday = ledger.dayStartMs == localDayStartMs(clock.nowMs())
+        val hourNow = LocalTime.now().hour
+        fun windowStarted(label: String): Boolean = !isToday || when (label) {
+            "Morning" -> hourNow >= 5
+            "Afternoon" -> hourNow >= 12
+            "Evening" -> hourNow >= 17
+            else -> hourNow >= 21
+        }
+        val chapters = ledger.parts.map { p ->
             val info = p.topPkg?.let { resolver.resolve(it) }
-            ChapterUi(p.part.label, p.seconds, info?.label, info?.icon, p.topSeconds)
+            ChapterUi(
+                p.part.label, p.seconds, info?.label, info?.icon, p.topSeconds,
+                started = windowStarted(p.part.label) || p.seconds > 0,
+            )
         }
         val sleepSec = ledger.buckets.firstOrNull { it.kind == BucketKind.SLEEP }?.seconds ?: 0
         val awake = (ledger.elapsedSeconds - sleepSec).coerceAtLeast(1)
@@ -571,7 +591,7 @@ class TodayViewModel @Inject constructor(
         val bench = benchFact(ledger, wakeHour)
         val facts = FactsUi(
             wakeToTouchMin = rhythm.firstMinute?.let { fm ->
-                (fm - sleepWindowEndMinute()).takeIf { it in 0..600 }
+                (fm - sleepWindowEndMinute()).takeIf { it in 0..600 && fm != 0 } // a midnight bleed isn't a wake
             },
             doormanLabel = ledger.doorman?.pkg?.let { resolver.resolve(it).label },
             doormanIcon = ledger.doorman?.pkg?.let { resolver.resolve(it).icon },
@@ -594,6 +614,11 @@ class TodayViewModel @Inject constructor(
             bestBreakStartMin = ledger.bestBreak?.startMs?.let { ((it - ledger.dayStartMs) / 60_000L).toInt().coerceIn(0, 1439) },
             sleepStartMin = sleepWindowState.value.startMinute,
             sleepEndMin = sleepWindowState.value.endMinute,
+            dayEndClock = ledger.lastOpen?.let { clockLabel(it.timestampMs + ledger.lastOpenDurSec * 1000) },
+            dayEndBled = ledger.lastOpen?.let {
+                it.timestampMs + ledger.lastOpenDurSec * 1000 > ledger.dayStartMs + 86_400_000L
+            } ?: false,
+            startedAtMidnight = rhythm.firstMinute == 0,
             bench = bench,
         )
         return Snapshot(

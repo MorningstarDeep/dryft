@@ -56,6 +56,7 @@ class DayAllocator {
                 sessionCount = u.size,
                 longestSessionSec = (u.maxOfOrNull { it.second - it.first } ?: 0) / 1000,
                 quickCheckCount = 0,
+                openMinutes = u.map { ((it.first - dayStartMs) / 60_000L).toInt().coerceIn(0, 1439) },
             )
         }
         return buckets to tally

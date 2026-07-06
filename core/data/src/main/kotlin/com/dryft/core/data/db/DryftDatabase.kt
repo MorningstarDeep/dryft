@@ -5,7 +5,7 @@ import androidx.room.RoomDatabase
 
 @Database(
     entities = [DayBucketEntity::class, MerchantDailyEntity::class, DaySummaryEntity::class],
-    version = 4, // v4: day_summary fact columns (doorman, nightcap, pickup barcode/pulse, bench facts)
+    version = 5, // v5: merchant_daily.opensCsv (per-visit start minutes for the transactions dropdown)
     exportSchema = true,
 )
 abstract class DryftDatabase : RoomDatabase() {

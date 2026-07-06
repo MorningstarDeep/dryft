@@ -21,6 +21,8 @@ data class MerchantDailyEntity(
     val sessionCount: Int,
     val longestSessionSec: Long,
     val quickCheckCount: Int,
+    /** Minute-of-day per visit start (CSV) — the transactions dropdown's "opened at" times (v5). */
+    val opensCsv: String = "",
 )
 
 @Entity(tableName = "day_summary")

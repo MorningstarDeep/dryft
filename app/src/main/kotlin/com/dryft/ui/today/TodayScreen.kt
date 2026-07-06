@@ -228,6 +228,7 @@ fun TodayScreen(
                             content.rhythm.firstIcon,
                             content.rhythm.firstClock!!,
                             content.rhythm.firstMinute,
+                            bled = content.facts.startedAtMidnight,
                         )
                     }
                 }
@@ -464,11 +465,19 @@ fun TodayScreen(
                                 nightcapCaption(content.rhythm.lastLabel!!, content.rhythm.lastClock!!, humanBracket(content.facts.nightcapDurSec))
                             },
                             alignEnd = false,
+                            sub = content.facts.dayEndClock?.let {
+                                if (content.facts.dayEndBled) "the screen finally went dark at $it — past midnight, technically tomorrow's books"
+                                else "the screen went dark at $it, and the day was done"
+                            },
                         )
                     }
                 }
             }
             item { Reveal("closer") { CloserCard(content.userName) } }
+
+            // THE SHAREABLES — the five most show-off-worthy facts, built for screenshots (manual swipe).
+            item { Reveal("share-rule") { SectionRule("WORTH SHOWING OFF") } }
+            item { Reveal("sharecards") { ShareCardsRow(content, topApp) } }
         }
     }
 
@@ -558,7 +567,7 @@ private fun HeroCard(content: TodayContent, remaining: Long) {
             color = ink,
         )
         Spacer(Modifier.height(8.dp))
-        Text(caption, style = MaterialTheme.typography.titleMedium.copy(fontFamily = SpaceGroteskFamily), color = ink.copy(alpha = 0.85f))
+        Text(caption, style = MaterialTheme.typography.titleLarge.copy(fontFamily = SpaceGroteskFamily, lineHeight = 28.sp), color = ink.copy(alpha = 0.85f))
         Spacer(Modifier.height(22.dp))
         DrainBar(fraction = fraction, height = 6.dp, color = ink, track = ink.copy(alpha = 0.16f))
         Spacer(Modifier.height(16.dp))
@@ -597,7 +606,7 @@ private fun LeastAppCard(h: Holding) {
             }
             Text(humanBracket(h.seconds), style = MaterialTheme.typography.titleMedium, color = DryftColors.TextHigh)
         }
-        Text(caption, style = MaterialTheme.typography.titleMedium.copy(fontFamily = SpaceGroteskFamily), color = DryftColors.TextHigh.copy(alpha = 0.92f))
+        Text(caption, style = MaterialTheme.typography.titleLarge.copy(fontFamily = SpaceGroteskFamily, lineHeight = 28.sp), color = DryftColors.TextHigh.copy(alpha = 0.92f))
     }
 }
 
@@ -630,7 +639,7 @@ private fun TopAppCard(h: Holding, spentSeconds: Long) {
         }
         Text(
             caption,
-            style = MaterialTheme.typography.titleMedium.copy(fontFamily = SpaceGroteskFamily),
+            style = MaterialTheme.typography.titleLarge.copy(fontFamily = SpaceGroteskFamily, lineHeight = 28.sp),
             color = ink.copy(alpha = 0.92f),
         )
     }
@@ -649,7 +658,7 @@ private fun HomeScreenCard(seconds: Long) {
             Text("HOME SCREEN", style = MaterialTheme.typography.labelSmall, color = DryftColors.TextFaint, modifier = Modifier.weight(1f))
             Text(humanBracket(seconds), style = MaterialTheme.typography.titleMedium, color = DryftColors.TextHigh)
         }
-        Text(caption, style = MaterialTheme.typography.titleMedium.copy(fontFamily = SpaceGroteskFamily), color = DryftColors.TextHigh.copy(alpha = 0.92f))
+        Text(caption, style = MaterialTheme.typography.titleLarge.copy(fontFamily = SpaceGroteskFamily, lineHeight = 28.sp), color = DryftColors.TextHigh.copy(alpha = 0.92f))
     }
 }
 
@@ -671,7 +680,7 @@ private fun OffPhoneCard(sleep: Holding?, offline: Holding?) {
         Text(humanBracket(totalSec), style = MaterialTheme.typography.displaySmall, color = DryftColors.TextHigh)
         Text(
             if (sleepSec > 0) "${humanBracket(sleepSec)} of it was sleep" else "none of it logged as sleep",
-            style = MaterialTheme.typography.titleMedium.copy(fontFamily = SpaceGroteskFamily),
+            style = MaterialTheme.typography.titleLarge.copy(fontFamily = SpaceGroteskFamily, lineHeight = 28.sp),
             color = DryftColors.TextHigh.copy(alpha = 0.92f),
         )
     }
@@ -785,9 +794,29 @@ private fun chapterTint(label: String): Color = when (label) {
 @Composable
 private fun ChapterCard(ch: ChapterUi) {
     val tint = chapterTint(ch.label)
+    // A chapter whose window hasn't begun: a slim promise, not an empty page.
+    if (!ch.started) {
+        val shape = RoundedCornerShape(20.dp)
+        Row(
+            Modifier.fillMaxWidth().clip(shape).background(DryftColors.Card).border(1.dp, Color.White.copy(alpha = 0.05f), shape).padding(horizontal = 22.dp, vertical = 16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                ch.label,
+                style = MaterialTheme.typography.titleLarge.copy(fontFamily = SpaceGroteskFamily),
+                color = lerp(tint, Color.White, 0.35f).copy(alpha = 0.6f),
+                modifier = Modifier.weight(1f),
+            )
+            Text("still unwritten", style = MaterialTheme.typography.bodyLarge.copy(fontFamily = SpaceGroteskFamily), color = DryftColors.TextFaint)
+        }
+        return
+    }
     val page = lerp(tint, DryftColors.Base, 0.58f) // deep rich page of the chapter's own hour
     val titleInk = lerp(tint, Color.White, 0.35f)
-    val caption = remember(ch.label, ch.topLabel) { chapterCaption(ch.label, ch.topLabel) }
+    val caption = remember(ch.label, ch.topLabel) {
+        if (ch.seconds == 0L) "the whole ${ch.label.lowercase()}, off the books — respect"
+        else chapterCaption(ch.label, ch.topLabel)
+    }
     val f = countUpFraction("ch-${ch.label}")
     val shape = RoundedCornerShape(26.dp)
     Box(
@@ -819,7 +848,7 @@ private fun ChapterCard(ch: ChapterUi) {
             )
             Text(
                 caption,
-                style = MaterialTheme.typography.titleMedium.copy(fontFamily = SpaceGroteskFamily),
+                style = MaterialTheme.typography.titleLarge.copy(fontFamily = SpaceGroteskFamily, lineHeight = 28.sp),
                 color = DryftColors.TextHigh.copy(alpha = 0.94f),
             )
             if (ch.topLabel != null) {
@@ -845,8 +874,15 @@ private fun ChapterCard(ch: ChapterUi) {
 
 /** The day's opening entry — the clock is the figure, tinted in the colour of that very hour. */
 @Composable
-private fun FirstOpenCard(app: String, icon: ImageBitmap?, clock: String, minuteOfDay: Int?) {
-    val caption = remember(app) { firstOpenCaption(app, clock) }
+private fun FirstOpenCard(app: String, icon: ImageBitmap?, clock: String, minuteOfDay: Int?, bled: Boolean = false) {
+    val caption = remember(app, bled) {
+        if (bled) listOf(
+            "carried straight over from yesterday — $app was still open at midnight",
+            "the day started where yesterday ended: $app, mid-scroll at 12:00 am",
+            "no first open today — $app never closed from last night",
+        ).random()
+        else firstOpenCaption(app, clock)
+    }
     val clockTint = minuteOfDay?.let { Color(CircadianAccent.accentAt(it).toInt()) } ?: DryftColors.TextHigh
     val shape = RoundedCornerShape(20.dp)
     Column(
@@ -862,7 +898,7 @@ private fun FirstOpenCard(app: String, icon: ImageBitmap?, clock: String, minute
             }
             Text(
                 caption,
-                style = MaterialTheme.typography.titleMedium.copy(fontFamily = SpaceGroteskFamily),
+                style = MaterialTheme.typography.titleLarge.copy(fontFamily = SpaceGroteskFamily, lineHeight = 28.sp),
                 color = DryftColors.TextHigh.copy(alpha = 0.92f),
             )
         }
@@ -901,7 +937,7 @@ private fun LongSitCard(s: SessionsUi) {
         }
         Text(
             caption,
-            style = MaterialTheme.typography.titleMedium.copy(fontFamily = SpaceGroteskFamily),
+            style = MaterialTheme.typography.titleLarge.copy(fontFamily = SpaceGroteskFamily, lineHeight = 28.sp),
             color = DryftColors.TextHigh.copy(alpha = 0.94f),
         )
     }
@@ -941,7 +977,7 @@ private fun StampCard(
         )
         Text(
             caption,
-            style = MaterialTheme.typography.titleMedium.copy(fontFamily = SpaceGroteskFamily),
+            style = MaterialTheme.typography.titleLarge.copy(fontFamily = SpaceGroteskFamily, lineHeight = 28.sp),
             color = DryftColors.TextHigh.copy(alpha = 0.9f),
             textAlign = if (alignEnd) TextAlign.End else TextAlign.Start,
         )
@@ -968,7 +1004,7 @@ private fun TapeCard(r: RhythmUi) {
     ) {
         Text(
             kicker,
-            style = MaterialTheme.typography.titleMedium.copy(fontFamily = SpaceGroteskFamily),
+            style = MaterialTheme.typography.titleLarge.copy(fontFamily = SpaceGroteskFamily, lineHeight = 28.sp),
             color = DryftColors.TextHigh.copy(alpha = 0.92f),
         )
         Row(
@@ -1053,6 +1089,134 @@ private fun TransactionsCard(
     }
 }
 
+/** One share-worthy fact, styled to be screenshotted or sent. */
+private data class ShareFactUi(val label: String, val figure: String, val line: String, val color: Color)
+
+/** The five most share-worthy facts of the day — a manual-swipe row of statement cards. */
+@Composable
+private fun ShareCardsRow(content: TodayContent, topApp: Holding?) {
+    val accent = LocalCircadianAccent.current
+    val facts = remember(content.spentSeconds, content.awakePct) {
+        buildList {
+            if (content.spentSeconds > 0) {
+                add(ShareFactUi("SPENT TODAY", humanBracket(content.spentSeconds), awakeShareCaption(content.awakePct), accent))
+            }
+            if (content.facts.yearDays > 0) {
+                add(
+                    ShareFactUi(
+                        "A YEAR AT THIS PACE",
+                        "${content.facts.yearDays} days",
+                        yearCaption(content.facts.yearDays),
+                        Color(CircadianAccent.accentAt(TodayViewModel.SEAL_MINUTE).toInt()),
+                    ),
+                )
+            }
+            if (topApp != null) {
+                add(
+                    ShareFactUi(
+                        "THE HEADLINER",
+                        humanBracket(topApp.seconds),
+                        topAppCaption(appTone(topApp.key), topApp.label, content.spentSeconds),
+                        topApp.brandColorArgb?.let { Color(it) } ?: accent,
+                    ),
+                )
+            }
+            if (content.bestBreakSeconds >= 45 * 60) {
+                add(
+                    ShareFactUi(
+                        "BEST BREAK",
+                        humanBracket(content.bestBreakSeconds),
+                        breakDataCaption(content.bestBreakClock, humanBracket(content.bestBreakSeconds)),
+                        DryftColors.SealGold,
+                    ),
+                )
+            }
+            if (content.glance.pickups > 0) {
+                add(
+                    ShareFactUi(
+                        "PICKUPS",
+                        content.glance.pickups.toString(),
+                        if (content.facts.pulseAvgSec > 0) pulseCaption(humanBracket(content.facts.pulseAvgSec), content.facts.pulseFastestSec)
+                        else "picked up, put down, repeated",
+                        chapterTint("Evening"),
+                    ),
+                )
+            }
+        }.take(5)
+    }
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    androidx.compose.foundation.lazy.LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        items(facts.size, key = { facts[it].label }) { i ->
+            val fact = facts[i]
+            ShareCard(fact) {
+                val send = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
+                    type = "text/plain"
+                    putExtra(android.content.Intent.EXTRA_TEXT, "${fact.label}: ${fact.figure} — ${fact.line} · tracked by Dryft")
+                }
+                ctx.startActivity(android.content.Intent.createChooser(send, "Share"))
+            }
+        }
+    }
+}
+
+/** A statement share card: deep page of the fact's own colour, ghost figure, wordmark watermark. */
+@Composable
+private fun ShareCard(fact: ShareFactUi, onShare: () -> Unit) {
+    val page = lerp(fact.color, DryftColors.Base, 0.45f)
+    val shape = RoundedCornerShape(24.dp)
+    Box(
+        Modifier
+            .width(270.dp)
+            .aspectRatio(4f / 5f)
+            .clip(shape)
+            .background(page)
+            .border(1.dp, Color.White.copy(alpha = 0.10f), shape),
+    ) {
+        Text(
+            fact.figure,
+            style = MaterialTheme.typography.displayLarge.copy(fontWeight = FontWeight.SemiBold, fontSize = 84.sp),
+            color = Color.White.copy(alpha = 0.07f),
+            maxLines = 1,
+            softWrap = false,
+            modifier = Modifier.align(Alignment.TopEnd).offset(x = 30.dp, y = 8.dp),
+        )
+        Column(Modifier.fillMaxSize().padding(20.dp)) {
+            Text(fact.label, style = MaterialTheme.typography.labelMedium, color = DryftColors.TextHigh.copy(alpha = 0.7f))
+            Spacer(Modifier.height(10.dp))
+            Text(
+                fact.figure,
+                style = MaterialTheme.typography.displayMedium.copy(fontWeight = FontWeight.SemiBold),
+                color = DryftColors.TextHigh,
+            )
+            Spacer(Modifier.height(10.dp))
+            Text(
+                fact.line,
+                style = MaterialTheme.typography.titleLarge.copy(fontFamily = SpaceGroteskFamily, lineHeight = 28.sp),
+                color = DryftColors.TextHigh.copy(alpha = 0.94f),
+            )
+            Spacer(Modifier.weight(1f))
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    "DRYFT",
+                    style = MaterialTheme.typography.labelMedium.copy(fontFamily = SpaceGroteskFamily, letterSpacing = 3.sp),
+                    color = DryftColors.TextHigh.copy(alpha = 0.55f),
+                    modifier = Modifier.weight(1f),
+                )
+                Text(
+                    "share ›",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = DryftColors.TextHigh,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(Color.White.copy(alpha = 0.12f))
+                        .clickable(onClick = onShare)
+                        .padding(horizontal = 12.dp, vertical = 6.dp),
+                )
+            }
+        }
+    }
+}
+
 /** The statement signs off — self-aware, the last words signed in the day's ink (the live accent). */
 @Composable
 private fun CloserCard(name: String) {
@@ -1073,7 +1237,7 @@ private fun CloserCard(name: String) {
     ) {
         Text(
             annotated,
-            style = MaterialTheme.typography.titleMedium.copy(fontFamily = SpaceGroteskFamily),
+            style = MaterialTheme.typography.titleLarge.copy(fontFamily = SpaceGroteskFamily, lineHeight = 28.sp),
             textAlign = TextAlign.Center,
         )
     }
@@ -1212,27 +1376,70 @@ private fun categoryColor(c: Category): Color = when (c) {
     Category.Utilities -> Color(0xFF7E838F)
 }
 
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 private fun LedgerRow(h: Holding) {
-    Column {
+    // Tap a merchant → every visit's exact time (founder: "show when exactly I opened it").
+    var open by remember(h.key) { mutableStateOf(false) }
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .then(if (h.openMinutes.isNotEmpty()) Modifier.clickable { open = !open } else Modifier)
+            .animateContentSize(),
+    ) {
         Row(Modifier.fillMaxWidth().padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
             if (h.icon != null) {
                 Image(h.icon, null, Modifier.size(36.dp).clip(RoundedCornerShape(11.dp)))
             } else {
                 Monogram(h.label)
             }
-            Text(
-                h.label,
-                style = MaterialTheme.typography.bodyLarge,
-                color = DryftColors.TextHigh,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f).padding(start = 14.dp, end = 12.dp),
-            )
+            Column(Modifier.weight(1f).padding(start = 14.dp, end = 12.dp)) {
+                Text(
+                    h.label,
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = DryftColors.TextHigh,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                if (h.openMinutes.isNotEmpty()) {
+                    Text(
+                        "opened ${h.openMinutes.size}× ${if (open) "▴" else "▾"}",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = DryftColors.TextFaint,
+                    )
+                }
+            }
             Text(humanBracket(h.seconds), style = MaterialTheme.typography.titleMedium, color = DryftColors.TextHigh)
+        }
+        if (open && h.openMinutes.isNotEmpty()) {
+            androidx.compose.foundation.layout.FlowRow(
+                Modifier.fillMaxWidth().padding(start = 50.dp, bottom = 12.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                h.openMinutes.forEach { m ->
+                    Box(
+                        Modifier
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(DryftColors.Elevated)
+                            .padding(horizontal = 8.dp, vertical = 4.dp),
+                    ) {
+                        Text(minuteClock(m), style = MaterialTheme.typography.labelMedium, color = DryftColors.TextMedium)
+                    }
+                }
+            }
         }
         Box(Modifier.fillMaxWidth().height(1.dp).background(DryftColors.Hairline))
     }
+}
+
+/** Minute-of-day → "1:04 pm". */
+private fun minuteClock(m: Int): String {
+    val h24 = m / 60
+    val min = m % 60
+    val ampm = if (h24 < 12) "am" else "pm"
+    val h = (h24 % 12).let { if (it == 0) 12 else it }
+    return "%d:%02d %s".format(h, min, ampm)
 }
 
 @Composable
@@ -1407,7 +1614,7 @@ private fun SealingRitual(spentSeconds: Long, onDone: () -> Unit) {
             Spacer(Modifier.height(24.dp))
             Text(
                 "sealing the day…",
-                style = MaterialTheme.typography.titleMedium.copy(fontFamily = SpaceGroteskFamily),
+                style = MaterialTheme.typography.titleLarge.copy(fontFamily = SpaceGroteskFamily, lineHeight = 28.sp),
                 color = DryftColors.TextMedium.copy(alpha = 1f - phase(0.8f, 1f)),
             )
         }
@@ -1489,7 +1696,7 @@ private fun TeaserRow(isFirstDay: Boolean, minuteOfDay: Int, armed: Boolean, onO
                 Spacer(Modifier.height(3.dp))
                 Text(
                     line,
-                    style = MaterialTheme.typography.titleMedium.copy(fontFamily = SpaceGroteskFamily),
+                    style = MaterialTheme.typography.titleLarge.copy(fontFamily = SpaceGroteskFamily, lineHeight = 28.sp),
                     color = ink,
                 )
             }
@@ -1615,6 +1822,7 @@ private fun ActPlate(
     Box(
         Modifier
             .fullBleed()
+            .fillMaxWidth() // fill the EXPANDED width — without this the plate wraps content and looks cut
             .height(200.dp)
             .background(color),
     ) {
@@ -1704,7 +1912,7 @@ private fun YearFieldCard(litDays: Int, spentBracket: String) {
         }
         Text(
             caption,
-            style = MaterialTheme.typography.titleMedium.copy(fontFamily = SpaceGroteskFamily),
+            style = MaterialTheme.typography.titleLarge.copy(fontFamily = SpaceGroteskFamily, lineHeight = 28.sp),
             color = DryftColors.TextHigh.copy(alpha = 0.94f),
         )
     }
@@ -1746,7 +1954,7 @@ private fun WaffleVerdictCard(pct: Int) {
         }
         Text(
             caption,
-            style = MaterialTheme.typography.titleMedium.copy(fontFamily = SpaceGroteskFamily),
+            style = MaterialTheme.typography.titleLarge.copy(fontFamily = SpaceGroteskFamily, lineHeight = 28.sp),
             color = DryftColors.TextHigh.copy(alpha = 0.94f),
             textAlign = TextAlign.Center,
         )
@@ -1762,19 +1970,29 @@ private fun BarcodeCard(pickupMinutes: List<Int>, pulseAvgSec: Long, fastestSec:
         else "every tick is one pickup, placed at the minute it happened"
     }
     val f = countUpFraction("barcode")
-    BeatCard("THE BARCODE · ${pickups} PICKUPS") {
-        Spacer(Modifier.height(4.dp))
-        androidx.compose.foundation.Canvas(Modifier.fillMaxWidth().height(46.dp)) {
+    BeatCard("THE BARCODE") {
+        Row(verticalAlignment = Alignment.Bottom) {
+            Text(pickups.toString(), style = MaterialTheme.typography.displaySmall, color = DryftColors.TextHigh)
+            Text(
+                "  pickups, printed at their exact minute",
+                style = MaterialTheme.typography.bodyLarge,
+                color = DryftColors.TextMedium,
+                modifier = Modifier.padding(bottom = 5.dp),
+            )
+        }
+        Spacer(Modifier.height(6.dp))
+        androidx.compose.foundation.Canvas(Modifier.fillMaxWidth().height(72.dp)) {
             // baseline
-            drawRect(Color.White.copy(alpha = 0.12f), topLeft = androidx.compose.ui.geometry.Offset(0f, size.height - 1.dp.toPx()), size = androidx.compose.ui.geometry.Size(size.width, 1.dp.toPx()))
+            drawRect(Color.White.copy(alpha = 0.14f), topLeft = androidx.compose.ui.geometry.Offset(0f, size.height - 1.5f.dp.toPx()), size = androidx.compose.ui.geometry.Size(size.width, 1.5f.dp.toPx()))
             val sweep = 1440 * f
             for (m in pickupMinutes) {
                 if (m > sweep) continue
                 val x = size.width * (m / 1440f)
-                drawRect(
+                drawRoundRect(
                     color = accent,
-                    topLeft = androidx.compose.ui.geometry.Offset(x, 6.dp.toPx()),
-                    size = androidx.compose.ui.geometry.Size(2.dp.toPx(), size.height - 12.dp.toPx()),
+                    topLeft = androidx.compose.ui.geometry.Offset(x, 4.dp.toPx()),
+                    size = androidx.compose.ui.geometry.Size(2.5f.dp.toPx(), size.height - 10.dp.toPx()),
+                    cornerRadius = androidx.compose.ui.geometry.CornerRadius(1.dp.toPx()),
                 )
             }
         }
@@ -1785,7 +2003,7 @@ private fun BarcodeCard(pickupMinutes: List<Int>, pulseAvgSec: Long, fastestSec:
         }
         Text(
             caption,
-            style = MaterialTheme.typography.titleMedium.copy(fontFamily = SpaceGroteskFamily),
+            style = MaterialTheme.typography.titleLarge.copy(fontFamily = SpaceGroteskFamily, lineHeight = 28.sp),
             color = DryftColors.TextHigh.copy(alpha = 0.94f),
         )
     }
@@ -1821,7 +2039,7 @@ private fun DoormanCard(label: String, icon: ImageBitmap?, count: Int, matched: 
         }
         Text(
             caption,
-            style = MaterialTheme.typography.titleMedium.copy(fontFamily = SpaceGroteskFamily),
+            style = MaterialTheme.typography.titleLarge.copy(fontFamily = SpaceGroteskFamily, lineHeight = 28.sp),
             color = DryftColors.TextHigh.copy(alpha = 0.94f),
         )
     }
@@ -1856,13 +2074,14 @@ private fun ReflexGridCard(quick: Int, pickups: Int) {
         }
         Text(
             caption,
-            style = MaterialTheme.typography.titleMedium.copy(fontFamily = SpaceGroteskFamily),
+            style = MaterialTheme.typography.titleLarge.copy(fontFamily = SpaceGroteskFamily, lineHeight = 28.sp),
             color = DryftColors.TextHigh.copy(alpha = 0.94f),
         )
     }
 }
 
 /** THE DAY-STRIP — midnight→midnight in three tones; the best break glows gold. Four facts, one picture. */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 private fun DayStripCard(
     hourly: List<Long>,
@@ -1877,10 +2096,10 @@ private fun DayStripCard(
     val night = Color(0xFF7476E0)
     val f = countUpFraction("daystrip")
     BeatCard("THE SHAPE OF THE DAY") {
-        Spacer(Modifier.height(4.dp))
-        androidx.compose.foundation.Canvas(Modifier.fillMaxWidth().height(40.dp)) {
+        Spacer(Modifier.height(6.dp))
+        androidx.compose.foundation.Canvas(Modifier.fillMaxWidth().height(52.dp)) {
             val w = size.width
-            val stripH = 14.dp.toPx()
+            val stripH = 26.dp.toPx()
             val top = 4.dp.toPx()
             fun minuteInSleep(m: Int): Boolean =
                 if (sleepStartMin <= sleepEndMin) m in sleepStartMin..sleepEndMin
@@ -1917,16 +2136,30 @@ private fun DayStripCard(
                 Text(axis, style = MaterialTheme.typography.labelSmall, color = DryftColors.TextFaint)
             }
         }
-        Text(
-            "screen in colour, sleep in indigo, the world in grey — the gold line is your best break",
-            style = MaterialTheme.typography.bodyMedium.copy(fontFamily = SpaceGroteskFamily),
-            color = DryftColors.TextMedium,
-        )
+        // A proper legend — dots, not a sentence to decode.
+        androidx.compose.foundation.layout.FlowRow(
+            Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            LegendDot(accent, "screen")
+            LegendDot(night.copy(alpha = 0.8f), "sleep")
+            LegendDot(Color.White.copy(alpha = 0.25f), "the world")
+            if (breakStartMin != null && breakSeconds > 0) LegendDot(Color(0xFFC9A96A), "best break")
+        }
         Text(
             "off the phone $offBracket · $sleepBracket of it asleep",
-            style = MaterialTheme.typography.titleMedium.copy(fontFamily = SpaceGroteskFamily),
+            style = MaterialTheme.typography.titleLarge.copy(fontFamily = SpaceGroteskFamily, lineHeight = 28.sp),
             color = DryftColors.TextHigh.copy(alpha = 0.94f),
         )
+    }
+}
+
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+private fun LegendDot(color: Color, label: String) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.size(9.dp).clip(RoundedCornerShape(50)).background(color))
+        Text(label, style = MaterialTheme.typography.labelMedium, color = DryftColors.TextMedium, modifier = Modifier.padding(start = 6.dp))
     }
 }
 

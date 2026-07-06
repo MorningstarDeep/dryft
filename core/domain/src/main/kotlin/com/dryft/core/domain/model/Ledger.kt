@@ -28,6 +28,8 @@ data class MerchantTally(
     val sessionCount: Int,
     val longestSessionSec: Long,
     val quickCheckCount: Int,
+    /** Minute-of-day of each visit's start — the "when exactly did I open it" list. */
+    val openMinutes: List<Int> = emptyList(),
 )
 
 /** A moment an app came to the foreground (first/last open of the day). */
