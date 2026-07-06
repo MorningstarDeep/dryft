@@ -60,18 +60,20 @@ class DayInsightsTest {
         val sessions = listOf(
             AppSession("wa", h(7), h(7, 30)),    // morning 30m
             AppSession("yt", h(13), h(14)),      // afternoon 60m
-            AppSession("ig", h(22), h(22, 20)),  // night 20m
-            AppSession("ig", h(2), h(2, 10)),    // small hours → night 10m
+            AppSession("ig", h(22), h(22, 20)),  // night (21–24) 20m
+            AppSession("ig", h(2), h(2, 10)),    // small hours (0–5) 10m — its OWN chapter, not "night"
         )
         val parts = partOfDayTallies(sessions, day)
+        val small = parts.first { it.part == DayPart.SMALL_HOURS }
         val morning = parts.first { it.part == DayPart.MORNING }
         val afternoon = parts.first { it.part == DayPart.AFTERNOON }
         val evening = parts.first { it.part == DayPart.EVENING }
         val night = parts.first { it.part == DayPart.NIGHT }
+        assertEquals(600, small.seconds); assertEquals("ig", small.topPkg)
         assertEquals(1800, morning.seconds); assertEquals("wa", morning.topPkg)
         assertEquals(3600, afternoon.seconds); assertEquals("yt", afternoon.topPkg)
         assertEquals(0, evening.seconds)
-        assertEquals(1800, night.seconds); assertEquals("ig", night.topPkg) // 20m + 10m
+        assertEquals(1200, night.seconds); assertEquals("ig", night.topPkg) // tonight only
     }
 
     @Test fun best_break_finds_longest_awake_gap_and_clips_at_sleep() {

@@ -561,6 +561,7 @@ class TodayViewModel @Inject constructor(
         val isToday = ledger.dayStartMs == localDayStartMs(clock.nowMs())
         val hourNow = LocalTime.now().hour
         fun windowStarted(label: String): Boolean = !isToday || when (label) {
+            "Small hours" -> true // its window is the day's start; always past
             "Morning" -> hourNow >= 5
             "Afternoon" -> hourNow >= 12
             "Evening" -> hourNow >= 17

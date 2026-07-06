@@ -53,6 +53,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -204,9 +205,8 @@ fun TodayScreen(
         }
 
         // ACT II — THE DAY, IN ORDER: the chronicle, chapter by chapter, moments interleaved.
-        val smallHoursSec = content.rhythm.hourly.take(5).sum()
         val busiestPart = content.rhythm.busiestHour?.let { h ->
-            when (h) { in 5..11 -> "Morning"; in 12..16 -> "Afternoon"; in 17..20 -> "Evening"; else -> "Night" }
+            when (h) { in 0..4 -> "Small hours"; in 5..11 -> "Morning"; in 12..16 -> "Afternoon"; in 17..20 -> "Evening"; else -> "Night" }
         }
         if (night && content.chapters.isNotEmpty()) {
             item(key = "plate2") {
@@ -233,19 +233,9 @@ fun TodayScreen(
                     }
                 }
             }
-            if (smallHoursSec >= 10 * 60) {
-                item {
-                    Reveal("small") {
-                        StampCard(
-                            "THE SMALL HOURS",
-                            humanBracket(smallHoursSec),
-                            remember { smallHoursCaption(humanBracket(smallHoursSec)) },
-                            alignEnd = true,
-                        )
-                    }
-                }
-            }
             content.chapters.forEach { ch ->
+                // The small hours only earn a page when they actually happened (they're never "unwritten").
+                if (ch.label == "Small hours" && ch.seconds < 5 * 60) return@forEach
                 item(key = "ch-${ch.label}") { Reveal("ch-${ch.label}") { ChapterCard(ch) } }
                 // The expensive hour lands right after the chapter it happened in.
                 if (busiestPart == ch.label && content.rhythm.busiestSeconds >= 45 * 60) {
@@ -781,6 +771,7 @@ private fun countUpFraction(key: String): Float {
 
 /** Each chapter quotes its own hour of the circadian wheel (content-earned colour, text only). */
 private fun chapterTint(label: String): Color = when (label) {
+    "Small hours" -> Color(CircadianAccent.accentAt(2 * 60 + 30).toInt())
     "Morning" -> Color(CircadianAccent.accentAt(9 * 60).toInt())
     "Afternoon" -> Color(CircadianAccent.accentAt(14 * 60).toInt())
     "Evening" -> Color(CircadianAccent.accentAt(18 * 60 + 30).toInt())
@@ -1159,58 +1150,82 @@ private fun ShareCardsRow(content: TodayContent, topApp: Holding?) {
     }
 }
 
-/** A statement share card: deep page of the fact's own colour, ghost figure, wordmark watermark. */
+/**
+ * A statement share card, Wrapped-grade (research: flat VIVID solids + type-as-hero + reduced palette —
+ * the 2025 turn): the fact's colour at full brightness, dark ink, a massive figure, the wit as a
+ * pull-quote, the wordmark + date as the maker's mark. Built to be screenshotted.
+ */
 @Composable
 private fun ShareCard(fact: ShareFactUi, onShare: () -> Unit) {
-    val page = lerp(fact.color, DryftColors.Base, 0.45f)
-    val shape = RoundedCornerShape(24.dp)
+    // Full-brightness page; dark colours get lifted so the dark ink always pops.
+    val page = if (fact.color.luminance() < 0.28f) lerp(fact.color, Color.White, 0.35f) else fact.color
+    val ink = Color(0xFF0C0D12)
+    val date = remember { LocalDate.now().format(DateTimeFormatter.ofPattern("d MMM yyyy")) }
+    val shape = RoundedCornerShape(26.dp)
     Box(
         Modifier
-            .width(270.dp)
+            .width(280.dp)
             .aspectRatio(4f / 5f)
             .clip(shape)
             .background(page)
-            .border(1.dp, Color.White.copy(alpha = 0.10f), shape),
+            .border(1.dp, ink.copy(alpha = 0.10f), shape),
     ) {
+        // The ghost figure — huge, tone-on-tone, fully inside the card.
         Text(
             fact.figure,
-            style = MaterialTheme.typography.displayLarge.copy(fontWeight = FontWeight.SemiBold, fontSize = 84.sp),
-            color = Color.White.copy(alpha = 0.07f),
+            style = MaterialTheme.typography.displayLarge.copy(fontWeight = FontWeight.Bold, fontSize = 88.sp),
+            color = ink.copy(alpha = 0.08f),
             maxLines = 1,
             softWrap = false,
-            modifier = Modifier.align(Alignment.TopEnd).offset(x = 30.dp, y = 8.dp),
+            modifier = Modifier.align(Alignment.BottomEnd).padding(end = 10.dp, bottom = 44.dp),
         )
-        Column(Modifier.fillMaxSize().padding(20.dp)) {
-            Text(fact.label, style = MaterialTheme.typography.labelMedium, color = DryftColors.TextHigh.copy(alpha = 0.7f))
-            Spacer(Modifier.height(10.dp))
+        Column(Modifier.fillMaxSize().padding(22.dp)) {
+            // Label chip — the document tag.
+            Box(
+                Modifier
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(ink.copy(alpha = 0.10f))
+                    .padding(horizontal = 10.dp, vertical = 5.dp),
+            ) {
+                Text(
+                    fact.label,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = ink.copy(alpha = 0.85f),
+                )
+            }
+            Spacer(Modifier.height(16.dp))
+            // The figure — the hero of the card, Wrapped-scale.
             Text(
                 fact.figure,
-                style = MaterialTheme.typography.displayMedium.copy(fontWeight = FontWeight.SemiBold),
-                color = DryftColors.TextHigh,
+                style = MaterialTheme.typography.displayLarge.copy(fontWeight = FontWeight.Bold, fontSize = 52.sp, lineHeight = 54.sp),
+                color = ink,
             )
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(14.dp))
+            // The wit — a pull-quote, not a caption.
             Text(
                 fact.line,
-                style = MaterialTheme.typography.titleLarge.copy(fontFamily = SpaceGroteskFamily, lineHeight = 28.sp),
-                color = DryftColors.TextHigh.copy(alpha = 0.94f),
+                style = MaterialTheme.typography.headlineSmall.copy(fontFamily = SpaceGroteskFamily, fontSize = 21.sp, lineHeight = 27.sp),
+                color = ink.copy(alpha = 0.92f),
             )
             Spacer(Modifier.weight(1f))
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    "DRYFT",
-                    style = MaterialTheme.typography.labelMedium.copy(fontFamily = SpaceGroteskFamily, letterSpacing = 3.sp),
-                    color = DryftColors.TextHigh.copy(alpha = 0.55f),
-                    modifier = Modifier.weight(1f),
-                )
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        "DRYFT",
+                        style = MaterialTheme.typography.labelLarge.copy(fontFamily = SpaceGroteskFamily, letterSpacing = 3.sp, fontWeight = FontWeight.Bold),
+                        color = ink,
+                    )
+                    Text(date, style = MaterialTheme.typography.labelSmall, color = ink.copy(alpha = 0.6f))
+                }
                 Text(
                     "share ›",
                     style = MaterialTheme.typography.labelLarge,
-                    color = DryftColors.TextHigh,
+                    color = page,
                     modifier = Modifier
                         .clip(RoundedCornerShape(10.dp))
-                        .background(Color.White.copy(alpha = 0.12f))
+                        .background(ink.copy(alpha = 0.85f))
                         .clickable(onClick = onShare)
-                        .padding(horizontal = 12.dp, vertical = 6.dp),
+                        .padding(horizontal = 14.dp, vertical = 8.dp),
                 )
             }
         }
@@ -1828,19 +1843,20 @@ private fun ActPlate(
     ) {
         Text(
             ghost,
-            style = MaterialTheme.typography.displayLarge.copy(fontWeight = FontWeight.SemiBold, fontSize = 110.sp),
-            color = ink.copy(alpha = 0.10f),
+            style = MaterialTheme.typography.displayLarge.copy(fontWeight = FontWeight.SemiBold, fontSize = 92.sp),
+            color = ink.copy(alpha = 0.12f),
             maxLines = 1,
             softWrap = false,
+            // Fully visible (founder): inside the plate, end-aligned — no bleeding digits.
             modifier = Modifier
                 .align(Alignment.CenterEnd)
-                .offset(x = 40.dp)
+                .padding(end = 14.dp)
                 .storyParallax(listState, itemKey, ghostFactor),
         )
         Column(
             Modifier
                 .align(Alignment.CenterStart)
-                .padding(horizontal = 24.dp)
+                .padding(start = 30.dp, end = 24.dp) // comfortable distance from the phone's edge
                 .storyParallax(listState, itemKey, titleFactor),
         ) {
             Text(
@@ -1863,12 +1879,15 @@ private fun ActPlate(
     }
 }
 
-/** Expands past the list's 20dp content padding — a plate is a section of the page, not an object on it. */
+/**
+ * Expands past the list's 20dp content padding — a plate is a section of the page, not an object on it.
+ * No manual shift: Compose auto-centres a child that measures wider than its constraints, which lands the
+ * ±20dp overflow exactly over both padding gutters (a manual -pad shift double-compensates and drifts left).
+ */
 private fun Modifier.fullBleed(): Modifier = layout { measurable, constraints ->
     val pad = 20.dp.roundToPx()
     val expanded = measurable.measure(constraints.copy(maxWidth = constraints.maxWidth + pad * 2))
-    // Shift left past the content padding so the plate truly spans edge to edge (was drawing offset+clipped).
-    layout(expanded.width, expanded.height) { expanded.place(-pad, 0) }
+    layout(expanded.width, expanded.height) { expanded.place(0, 0) }
 }
 
 /**

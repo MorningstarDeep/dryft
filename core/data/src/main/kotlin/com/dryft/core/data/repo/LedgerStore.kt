@@ -121,12 +121,17 @@ class RoomLedgerStore @Inject constructor(
     private fun parseParts(csv: String): List<PartTally> {
         if (csv.isEmpty()) return emptyList()
         val chunks = csv.split("|")
-        if (chunks.size != DayPart.entries.size) return emptyList()
+        // Rows written before the SMALL_HOURS split have 4 chunks (M/A/E/N) — map onto the new order.
+        val parts: List<DayPart> = when (chunks.size) {
+            DayPart.entries.size -> DayPart.entries
+            4 -> DayPart.entries.drop(1)
+            else -> return emptyList()
+        }
         return chunks.mapIndexedNotNull { i, chunk ->
             val f = chunk.split(",")
             if (f.size != 3) return@mapIndexedNotNull null
             PartTally(
-                part = DayPart.entries[i],
+                part = parts[i],
                 seconds = f[0].toLongOrNull() ?: 0,
                 topPkg = f[1].ifEmpty { null },
                 topSeconds = f[2].toLongOrNull() ?: 0,

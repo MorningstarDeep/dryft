@@ -59,18 +59,25 @@ fun topAppsPerCategory(appSeconds: List<Pair<String, Long>>, topN: Int = 3): Lis
             .take(topN)
     }
 
-/** The chapters of the day's story. NIGHT covers 21:00–24:00 plus the small hours 00:00–05:00. */
-enum class DayPart(val label: String) { MORNING("Morning"), AFTERNOON("Afternoon"), EVENING("Evening"), NIGHT("Night") }
+/**
+ * The chapters of the day's story, chronological. SMALL_HOURS = 00:00–05:00 (last night's tail, this
+ * day's books); NIGHT = 21:00–24:00 (tonight, the actual night) — kept separate so "Night" never shows
+ * midnight-scroll data from the day's start.
+ */
+enum class DayPart(val label: String) {
+    SMALL_HOURS("Small hours"), MORNING("Morning"), AFTERNOON("Afternoon"), EVENING("Evening"), NIGHT("Night")
+}
 
 data class PartTally(val part: DayPart, val seconds: Long, val topPkg: String?, val topSeconds: Long)
 
 private fun partRangesMs(part: DayPart, day: Long): List<LongRange> {
     fun r(fromH: Int, toH: Int) = (day + fromH * 3_600_000L)..(day + toH * 3_600_000L)
     return when (part) {
+        DayPart.SMALL_HOURS -> listOf(r(0, 5))
         DayPart.MORNING -> listOf(r(5, 12))
         DayPart.AFTERNOON -> listOf(r(12, 17))
         DayPart.EVENING -> listOf(r(17, 21))
-        DayPart.NIGHT -> listOf(r(0, 5), r(21, 24))
+        DayPart.NIGHT -> listOf(r(21, 24))
     }
 }
 

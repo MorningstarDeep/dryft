@@ -228,10 +228,15 @@ internal fun receiptsCaption(): String = listOf(
     "signed, stamped, itemized:",
 ).random()
 
-/** A witty line for a day chapter (Morning/Afternoon/Evening/Night), given its top app. */
+/** A witty line for a day chapter (Small hours/Morning/Afternoon/Evening/Night), given its top app. */
 internal fun chapterCaption(part: String, topApp: String?): String {
     val app = topApp ?: "nothing much"
     return when (part) {
+        "Small hours" -> listOf(
+            "past midnight, $app was still on the clock",
+            "the midnight scroll: $app, while the rest of the ledger slept",
+            "$app carried last night's tail into today's books",
+        ).random()
         "Morning" -> listOf("the morning belonged to $app", "$app got you out of bed, apparently", "first shift of the day: $app").random()
         "Afternoon" -> listOf("the afternoon went to $app", "$app carried the midday hours", "post-lunch, it was all $app").random()
         "Evening" -> listOf("the evening was $app's turn", "$app ran the evening shift", "as the sun went down, $app clocked in").random()
