@@ -50,16 +50,24 @@ class LedgerRepositoryImpl @Inject constructor(
 
     override suspend fun refreshToday(): DayLedger {
         val now = clock.nowMs()
-        val offset = source.zoneOffsetMs(now)
-        val day = DayBoundaries.of(now, offset)
+        val day = DayBoundaries.of(now, source.zoneOffsetMs(now))
+        return rebuild(day.startMs, endMs = now)
+    }
 
-        val events = source.events(day.startMs, now)
-        val sessions = sessionBuilder.build(events, endMs = now) // count the live/unclosed foreground app too
+    // Self-heal ANY day (ADR-0009): UsageStats keeps events for days, so a PAST day re-queries its full
+    // window and rebuilds — catching usage after that day's last live refresh. This is the "used Gemini
+    // last night, but Dryft wasn't opened again before midnight → shows 0s" fix.
+    override suspend fun refreshDay(dayStartMs: Long): DayLedger =
+        rebuild(dayStartMs, endMs = minOf(clock.nowMs(), dayStartMs + MILLIS_PER_DAY))
+
+    private suspend fun rebuild(dayStartMs: Long, endMs: Long): DayLedger {
+        val events = source.events(dayStartMs, endMs)
+        val sessions = sessionBuilder.build(events, endMs = endMs) // count the live/unclosed foreground app too
         val pickups = pickupBuilder.build(events)
         val quickChecks = pickupBuilder.quickCheckCount(pickups)
 
-        val sleep = resolveSleep(settings.sleepWindow.first(), day.startMs)
-        val (buckets, merchants) = allocator.allocate(sessions, sleep, day.startMs, now)
+        val sleep = resolveSleep(settings.sleepWindow.first(), dayStartMs)
+        val (buckets, merchants) = allocator.allocate(sessions, sleep, dayStartMs, endMs)
 
         // First/last of the day = real apps only (home screen/system UI would win every morning otherwise).
         val realSessions = sessions.filterNot { systemPkgs.matches(it.pkg) }
@@ -73,28 +81,28 @@ class LedgerRepositoryImpl @Inject constructor(
             ?.let { s -> AppMoment(s.pkg, maxOf(s.startMs, firstUnlockMs ?: s.startMs)) }
         val last = realSessions.maxByOrNull { it.startMs }
         val ledger = DayLedger(
-            dayStartMs = day.startMs,
-            elapsedSeconds = (now - day.startMs) / 1000,
+            dayStartMs = dayStartMs,
+            elapsedSeconds = (endMs - dayStartMs) / 1000,
             buckets = buckets,
             merchants = merchants,
             pickups = pickups.size,
             quickChecks = quickChecks,
             firstOpen = first,
             lastOpen = last?.let { AppMoment(it.pkg, it.startMs) },
-            hourlySeconds = hourlyForeground(sessions, day.startMs),
-            parts = partOfDayTallies(realSessions, day.startMs),
-            bestBreak = bestBreak(sessions, sleep, day.startMs, now), // all sessions: any screen use ends a break
+            hourlySeconds = hourlyForeground(sessions, dayStartMs),
+            parts = partOfDayTallies(realSessions, dayStartMs),
+            bestBreak = bestBreak(sessions, sleep, dayStartMs, endMs), // all sessions: any screen use ends a break
             rapidSwitches = rapidSwitches(realSessions),
             doorman = doorman(realSessions, unlockMs),
             lastOpenDurSec = last?.let { (it.endMs - it.startMs) / 1000 } ?: 0,
-            pickupMinutes = pickups.map { ((it.startMs - day.startMs) / 60_000L).toInt().coerceIn(0, 1439) },
+            pickupMinutes = pickups.map { ((it.startMs - dayStartMs) / 60_000L).toInt().coerceIn(0, 1439) },
             pulse = pickupPulse(pickups),
             escalations = escalationCount(realSessions, unlockMs),
             loyalty = loyaltyStreak(realSessions),
             screenStreakSec = longestScreenStreakSeconds(sessions),
             medianSitSec = medianSitSeconds(realSessions),
         )
-        store.save(day.startMs, ledger)
+        store.save(dayStartMs, ledger)
         return ledger
     }
 

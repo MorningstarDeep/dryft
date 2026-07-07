@@ -70,6 +70,8 @@ fun TodayScaffold(
 fun YesterdayScaffold(onOpenProfile: () -> Unit, onBack: () -> Unit = {}) {
     val vm = hiltViewModel<TodayViewModel>()
     val content by vm.yesterdayContent.collectAsStateWithLifecycle()
+    // Re-heal yesterday from UsageStats on open — catches usage after its last live refresh (Gemini-0s fix).
+    androidx.compose.runtime.LaunchedEffect(Unit) { vm.healYesterday() }
 
     if (!content.loaded) {
         androidx.compose.material3.Text(

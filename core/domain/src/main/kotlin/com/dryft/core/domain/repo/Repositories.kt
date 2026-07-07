@@ -30,6 +30,9 @@ interface LedgerRepository {
     /** Reconstructs today's ledger from the source (self-healing) and caches it. */
     suspend fun refreshToday(): DayLedger
 
+    /** Reconstructs and caches ANY day (past days too — UsageStats retains events; heals a frozen statement). */
+    suspend fun refreshDay(dayStartMs: Long): DayLedger
+
     /** Emits the cached ledger; live balance/elapsed is derived via the clock in the use case. */
     fun todayLedger(): Flow<DayLedger>
 

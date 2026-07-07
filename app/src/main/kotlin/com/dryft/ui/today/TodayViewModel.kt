@@ -385,6 +385,12 @@ class TodayViewModel @Inject constructor(
         viewModelScope.launch { settings.setLastSealDay(dayStart) }
     }
 
+    /** Re-query + rebuild yesterday from UsageStats — heals a frozen past-day statement (the Gemini-0s fix). */
+    fun healYesterday() {
+        val yStart = localDayStartMs(clock.nowMs()) - 86_400_000L
+        viewModelScope.launch(Dispatchers.IO) { runCatching { repo.refreshDay(yStart) } }
+    }
+
     /** Yesterday's sealed statement — same mapper, yesterday's ledger (available all day, ADR-0013). */
     val yesterdayContent: StateFlow<TodayContent> = run {
         val yStart = localDayStartMs(clock.nowMs()) - 86_400_000L
