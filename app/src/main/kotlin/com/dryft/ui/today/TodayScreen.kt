@@ -2,6 +2,7 @@ package com.dryft.ui.today
 
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -49,6 +50,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.layout.layout
@@ -1143,6 +1145,12 @@ private fun TransactionsCard(
 
 private enum class StoryKind { COVER, STAT, CLOSER }
 
+/** Organic watermark motifs drawn behind each card (topographic contours, water, mountains…). */
+private enum class StoryMotif { NONE, CONTOURS, WAVES, PEAKS, ARCS, RINGS }
+
+/** A real data visual featured as the card's hero (the "dots of everyday"). */
+private enum class StoryViz { NONE, YEAR_DOTS, WAFFLE }
+
 private data class StoryCard(
     val kicker: String,
     val figure: String,
@@ -1151,6 +1159,9 @@ private data class StoryCard(
     val ink: Color,
     val icon: ImageBitmap? = null,
     val kind: StoryKind = StoryKind.STAT,
+    val motif: StoryMotif = StoryMotif.CONTOURS,
+    val viz: StoryViz = StoryViz.NONE,
+    val vizValue: Int = 0, // lit days (365) / percent (100)
     val shareLine: String = "",
 )
 
@@ -1165,29 +1176,29 @@ private fun rememberStoryReel(content: TodayContent, topApp: Holding?): List<Sto
         val cover = Color(0xFF0E0E16)
         fun vivid(c: Color) = if (c.luminance() < 0.30f) lerp(c, Color.White, 0.34f) else c
         buildList {
-            add(StoryCard("YOUR STATEMENT · ${date.uppercase()}", if (name.isEmpty()) "Today,\nsealed." else "$name,\nyour day\nis sealed.", "tap through your day →", cover, Color.White, kind = StoryKind.COVER))
+            add(StoryCard("YOUR STATEMENT · ${date.uppercase()}", if (name.isEmpty()) "Today,\nsealed." else "$name,\nyour day\nis sealed.", "tap through your day →", cover, Color.White, kind = StoryKind.COVER, motif = StoryMotif.RINGS))
             if (content.spentSeconds > 0) {
-                add(StoryCard("YOU SPENT", humanBracket(content.spentSeconds), awakeShareCaption(content.awakePct), vivid(accent), ink, shareLine = "I spent ${humanBracket(content.spentSeconds)} on my phone today."))
+                add(StoryCard("YOU SPENT", humanBracket(content.spentSeconds), awakeShareCaption(content.awakePct), vivid(accent), ink, motif = StoryMotif.CONTOURS, shareLine = "I spent ${humanBracket(content.spentSeconds)} on my phone today."))
             }
             content.facts.wakeToTouchMin?.let { m ->
-                add(StoryCard("THE DAY WAS THIS OLD WHEN THE PHONE JOINED", "${m}m", wakeTouchCaption(m), vivid(Color(CircadianAccent.accentAt(7 * 60).toInt())), ink))
+                add(StoryCard("THE DAY WAS THIS OLD WHEN THE PHONE JOINED", "${m}m", wakeTouchCaption(m), vivid(Color(CircadianAccent.accentAt(7 * 60).toInt())), ink, motif = StoryMotif.ARCS))
             }
             if (topApp != null) {
-                add(StoryCard("YOUR HEADLINER", topApp.label, "${humanBracket(topApp.seconds)} — ${topAppCaption(appTone(topApp.key), topApp.label, content.spentSeconds)}", vivid(topApp.brandColorArgb?.let { Color(it) } ?: accent), ink, icon = topApp.icon, shareLine = "My headliner today: ${topApp.label}, ${humanBracket(topApp.seconds)}."))
+                add(StoryCard("YOUR HEADLINER", topApp.label, "${humanBracket(topApp.seconds)} — ${topAppCaption(appTone(topApp.key), topApp.label, content.spentSeconds)}", vivid(topApp.brandColorArgb?.let { Color(it) } ?: accent), ink, icon = topApp.icon, motif = StoryMotif.WAVES, shareLine = "My headliner today: ${topApp.label}, ${humanBracket(topApp.seconds)}."))
             }
             if (content.facts.doormanLabel != null && content.facts.doormanUnlocks >= 5) {
-                add(StoryCard("THE DOORMAN", content.facts.doormanLabel!!, doormanCaption(content.facts.doormanLabel!!, content.facts.doormanCount, content.facts.doormanUnlocks), vivid(Color(CircadianAccent.accentAt(9 * 60).toInt())), ink, icon = content.facts.doormanIcon))
+                add(StoryCard("THE DOORMAN", content.facts.doormanLabel!!, doormanCaption(content.facts.doormanLabel!!, content.facts.doormanCount, content.facts.doormanUnlocks), vivid(Color(CircadianAccent.accentAt(9 * 60).toInt())), ink, icon = content.facts.doormanIcon, motif = StoryMotif.RINGS))
             }
             if (content.bestBreakSeconds >= 45 * 60) {
-                add(StoryCard("BEST BREAK", humanBracket(content.bestBreakSeconds), breakDataCaption(content.bestBreakClock, humanBracket(content.bestBreakSeconds)), DryftColors.SealGold, ink))
+                add(StoryCard("BEST BREAK", humanBracket(content.bestBreakSeconds), breakDataCaption(content.bestBreakClock, humanBracket(content.bestBreakSeconds)), DryftColors.SealGold, ink, motif = StoryMotif.PEAKS))
             }
             if (content.spentSeconds > 0) {
-                add(StoryCard("THE PHONE'S CUT OF YOUR WAKING HOURS", "${content.awakePct}%", awakeShareCaption(content.awakePct), vivid(accent), ink, shareLine = "The phone took ${content.awakePct}% of my waking hours today."))
+                add(StoryCard("THE PHONE'S CUT OF YOUR WAKING HOURS", "${content.awakePct}%", awakeShareCaption(content.awakePct), vivid(accent), ink, motif = StoryMotif.WAVES, viz = StoryViz.WAFFLE, vizValue = content.awakePct, shareLine = "The phone took ${content.awakePct}% of my waking hours today."))
             }
             if (content.facts.yearDays > 0) {
-                add(StoryCard("AT THIS PACE, IN A YEAR", "${content.facts.yearDays} days", yearCaption(content.facts.yearDays), vivid(Color(CircadianAccent.accentAt(TodayViewModel.SEAL_MINUTE).toInt())), ink, shareLine = "At today's pace, that's ${content.facts.yearDays} days of my year on this screen."))
+                add(StoryCard("AT THIS PACE, IN A YEAR", "${content.facts.yearDays} days", yearCaption(content.facts.yearDays), vivid(Color(CircadianAccent.accentAt(TodayViewModel.SEAL_MINUTE).toInt())), ink, motif = StoryMotif.NONE, viz = StoryViz.YEAR_DOTS, vizValue = content.facts.yearDays, shareLine = "At today's pace, that's ${content.facts.yearDays} days of my year on this screen."))
             }
-            add(StoryCard("THE BOOKS ARE CLOSED", closerCaption(name), "see you at the next pickup", cover, Color.White, kind = StoryKind.CLOSER))
+            add(StoryCard("THE BOOKS ARE CLOSED", closerCaption(name), "see you at the next pickup", cover, Color.White, kind = StoryKind.CLOSER, motif = StoryMotif.CONTOURS))
         }
     }
 }
@@ -1206,6 +1217,15 @@ private fun StatementStory(content: TodayContent, topApp: Holding?, onFinish: ()
     val reduced = rememberReducedMotion()
     var index by remember { mutableStateOf(0) }
     val enter = remember { Animatable(0f) }
+    // Slow looping phase → the organic motifs drift/flow (fluid design, founder).
+    val drift by androidx.compose.animation.core.rememberInfiniteTransition(label = "drift").animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = androidx.compose.animation.core.infiniteRepeatable(
+            androidx.compose.animation.core.tween(9000, easing = androidx.compose.animation.core.LinearEasing),
+        ),
+        label = "phase",
+    )
     val ctx = androidx.compose.ui.platform.LocalContext.current
     val scope = rememberCoroutineScope()
     val shareLayer = rememberGraphicsLayer()
@@ -1240,7 +1260,7 @@ private fun StatementStory(content: TodayContent, topApp: Holding?, onFinish: ()
                     drawLayer(shareLayer)
                 },
         ) {
-            StoryCardBody(card)
+            StoryCardBody(card, if (reduced) 0f else drift)
         }
 
         // Top chrome: static position bar + back + close (never captured).
@@ -1283,21 +1303,35 @@ private fun StatementStory(content: TodayContent, topApp: Holding?, onFinish: ()
                 )
                 if (card.kind == StoryKind.STAT) {
                     Spacer(Modifier.height(8.dp))
-                    Text(
-                        "share this",
-                        style = MaterialTheme.typography.labelLarge.copy(fontFamily = SpaceGroteskFamily),
-                        color = chrome,
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(12.dp))
-                            .background(chrome.copy(alpha = 0.14f))
-                            .clickable {
-                                scope.launch {
-                                    val bmp = shareLayer.toImageBitmap()
-                                    shareStatementImage(ctx, bmp, (card.shareLine.ifEmpty { "${card.figure} — ${card.line}" }) + "\nMy day, tracked with Dryft.")
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            "share",
+                            style = MaterialTheme.typography.labelLarge.copy(fontFamily = SpaceGroteskFamily),
+                            color = chrome,
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(chrome.copy(alpha = 0.14f))
+                                .clickable {
+                                    scope.launch {
+                                        val bmp = shareLayer.toImageBitmap()
+                                        shareStatementImage(ctx, bmp, (card.shareLine.ifEmpty { "${card.figure} — ${card.line}" }) + "\nMy day, tracked with Dryft.")
+                                    }
                                 }
-                            }
-                            .padding(horizontal = 16.dp, vertical = 9.dp),
-                    )
+                                .padding(horizontal = 16.dp, vertical = 9.dp),
+                        )
+                        if (remember { instagramInstalled(ctx) }) {
+                            Text(
+                                "Instagram Story",
+                                style = MaterialTheme.typography.labelLarge.copy(fontFamily = SpaceGroteskFamily),
+                                color = card.bg,
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .background(chrome.copy(alpha = 0.92f))
+                                    .clickable { scope.launch { shareToInstagramStory(ctx, shareLayer.toImageBitmap()) } }
+                                    .padding(horizontal = 16.dp, vertical = 9.dp),
+                            )
+                        }
+                    }
                 } else {
                     Spacer(Modifier.height(8.dp))
                     Text(
@@ -1328,35 +1362,40 @@ private fun StatementStory(content: TodayContent, topApp: Holding?, onFinish: ()
     }
 }
 
-/** One full-screen story card: kicker, an app badge, a huge auto-sized figure, the wit, a ghost echo. */
+/** One full-screen story card: an organic motif watermark, kicker, a featured viz or huge figure, the wit. */
 @Composable
-private fun StoryCardBody(card: StoryCard) {
-    Box(Modifier.fillMaxSize().background(card.bg).padding(28.dp)) {
-        // Ghost echo of the figure (STAT only), huge and tone-on-tone, behind everything.
-        if (card.kind == StoryKind.STAT) {
-            GhostFigure(
-                card.figure,
-                maxSize = 150.sp,
-                color = card.ink.copy(alpha = 0.07f),
-                align = TextAlign.End,
-                modifier = Modifier.align(Alignment.BottomEnd).fillMaxWidth().padding(bottom = 96.dp),
-            )
-        }
+private fun StoryCardBody(card: StoryCard, phase: Float) {
+    Box(
+        Modifier
+            .fillMaxSize()
+            .background(card.bg)
+            .drawBehind { drawStoryMotif(card.motif, card.ink.copy(alpha = 0.09f), phase) }
+            .padding(28.dp),
+    ) {
+        // The organic motif IS the watermark now — no repeating ghost-number echo (founder).
         Column(
-            Modifier.align(if (card.kind == StoryKind.STAT) Alignment.CenterStart else Alignment.CenterStart),
+            Modifier.align(Alignment.CenterStart).fillMaxWidth(),
             verticalArrangement = Arrangement.spacedBy(if (card.kind == StoryKind.COVER) 20.dp else 16.dp),
         ) {
             if (card.kind == StoryKind.COVER) StampBadge("SEALED", pressed = true)
-            Text(
-                card.kicker,
-                style = MaterialTheme.typography.labelMedium.copy(letterSpacing = 1.sp),
-                color = card.ink.copy(alpha = 0.65f),
-            )
-            when (card.kind) {
-                StoryKind.STAT -> {
-                    if (card.icon != null) {
-                        Image(card.icon, null, Modifier.size(52.dp).clip(RoundedCornerShape(15.dp)))
-                    }
+            Text(card.kicker, style = MaterialTheme.typography.labelMedium.copy(letterSpacing = 1.sp), color = card.ink.copy(alpha = 0.65f))
+            when {
+                card.kind != StoryKind.STAT -> {
+                    Text(
+                        card.figure,
+                        style = MaterialTheme.typography.displayMedium.copy(fontFamily = SpaceGroteskFamily, fontWeight = FontWeight.Bold, lineHeight = 46.sp),
+                        color = card.ink,
+                    )
+                    Text(card.line, style = MaterialTheme.typography.titleMedium.copy(fontFamily = SpaceGroteskFamily), color = card.ink.copy(alpha = 0.7f))
+                }
+                card.viz != StoryViz.NONE -> {
+                    // The figure sits atop its own real data visual (the "dots of everyday").
+                    Text(card.figure, style = MaterialTheme.typography.displayLarge.copy(fontWeight = FontWeight.Bold, fontSize = 60.sp), color = card.ink)
+                    StoryVizVisual(card.viz, card.vizValue, card.ink, phase)
+                    Text(card.line, style = MaterialTheme.typography.titleMedium.copy(fontFamily = SpaceGroteskFamily), color = card.ink.copy(alpha = 0.9f))
+                }
+                else -> {
+                    if (card.icon != null) Image(card.icon, null, Modifier.size(52.dp).clip(RoundedCornerShape(15.dp)))
                     GhostFigure(card.figure, maxSize = 96.sp, color = card.ink, align = TextAlign.Start, modifier = Modifier.fillMaxWidth())
                     Text(
                         card.line,
@@ -1364,20 +1403,112 @@ private fun StoryCardBody(card: StoryCard) {
                         color = card.ink.copy(alpha = 0.92f),
                     )
                 }
-                else -> {
-                    Text(
-                        card.figure,
-                        style = MaterialTheme.typography.displayMedium.copy(fontFamily = SpaceGroteskFamily, fontWeight = FontWeight.Bold, lineHeight = 46.sp),
-                        color = card.ink,
-                    )
-                    Text(
-                        card.line,
-                        style = MaterialTheme.typography.titleMedium.copy(fontFamily = SpaceGroteskFamily),
-                        color = card.ink.copy(alpha = 0.7f),
-                    )
-                }
             }
         }
+    }
+}
+
+/** The featured data visual on a story card — the year field of dots, or the waking-hours waffle. */
+@Composable
+private fun StoryVizVisual(viz: StoryViz, value: Int, ink: Color, phase: Float) {
+    when (viz) {
+        StoryViz.YEAR_DOTS -> androidx.compose.foundation.Canvas(Modifier.fillMaxWidth().aspectRatio(30f / 13f)) {
+            val cols = 30
+            val gap = 4.dp.toPx()
+            val d = (size.width - gap * (cols - 1)) / cols
+            for (i in 0 until 365) {
+                val row = i / cols; val col = i % cols
+                // a gentle wave of brightness travels through the field
+                val lit = i < value
+                val tw = 0.5f + 0.5f * kotlin.math.sin(phase * 6.2832f + i * 0.20f)
+                drawCircle(
+                    color = if (lit) ink.copy(alpha = 0.55f + 0.45f * tw) else ink.copy(alpha = 0.12f),
+                    radius = d * 0.40f,
+                    center = androidx.compose.ui.geometry.Offset(col * (d + gap) + d / 2, row * (d + gap) + d / 2),
+                )
+            }
+        }
+        StoryViz.WAFFLE -> androidx.compose.foundation.Canvas(Modifier.size(210.dp)) {
+            val gap = 4.dp.toPx()
+            val cell = (size.width - gap * 9) / 10
+            val r = androidx.compose.ui.geometry.CornerRadius(3.dp.toPx())
+            for (i in 0 until 100) {
+                val row = i / 10; val col = i % 10
+                drawRoundRect(
+                    color = if (i < value) ink else ink.copy(alpha = 0.14f),
+                    topLeft = androidx.compose.ui.geometry.Offset(col * (cell + gap), row * (cell + gap)),
+                    size = androidx.compose.ui.geometry.Size(cell, cell),
+                    cornerRadius = r,
+                )
+            }
+        }
+        StoryViz.NONE -> {}
+    }
+}
+
+/** Generative organic watermark motifs (contours, water, mountains, sunrise arcs, ripples). Draw-phase. */
+private fun DrawScope.drawStoryMotif(motif: StoryMotif, color: Color, phase: Float) {
+    val w = size.width
+    val h = size.height
+    val tau = 6.2832f
+    when (motif) {
+        StoryMotif.CONTOURS -> {
+            val lines = 16
+            val amp = h * 0.045f
+            for (i in 0..lines) {
+                val baseY = h * (i / lines.toFloat())
+                val path = androidx.compose.ui.graphics.Path().apply {
+                    moveTo(0f, baseY)
+                    var x = 0f
+                    val step = w / 40f
+                    while (x <= w) {
+                        val y = baseY + amp * kotlin.math.sin(x / w * tau * 2f + phase * tau + i * 0.5f)
+                        lineTo(x, y); x += step
+                    }
+                }
+                drawPath(path, color, style = androidx.compose.ui.graphics.drawscope.Stroke(width = 1.5.dp.toPx()))
+            }
+        }
+        StoryMotif.WAVES -> {
+            for (b in 0 until 5) {
+                val baseY = h * (0.5f + b * 0.11f)
+                val amp = h * 0.03f
+                val path = androidx.compose.ui.graphics.Path().apply {
+                    moveTo(0f, h); lineTo(0f, baseY)
+                    var x = 0f
+                    val step = w / 40f
+                    while (x <= w) {
+                        lineTo(x, baseY + amp * kotlin.math.sin(x / w * tau * 1.4f + phase * tau + b * 0.7f)); x += step
+                    }
+                    lineTo(w, h); close()
+                }
+                drawPath(path, color.copy(alpha = color.alpha * (0.35f + b * 0.12f)))
+            }
+        }
+        StoryMotif.PEAKS -> {
+            val heights = listOf(0.30f, 0.62f, 0.40f, 0.78f, 0.5f, 0.9f, 0.55f)
+            val path = androidx.compose.ui.graphics.Path().apply {
+                moveTo(0f, h)
+                heights.forEachIndexed { i, ph -> lineTo(w * (i / (heights.size - 1f)), h * (1f - ph)) }
+                lineTo(w, h); close()
+            }
+            drawPath(path, color)
+        }
+        StoryMotif.ARCS -> {
+            val cx = w * 0.5f; val cy = h * 1.02f
+            for (i in 1..8) {
+                val r = size.minDimension * (0.13f * i) * (1f + 0.02f * kotlin.math.sin(phase * tau))
+                drawArc(color, 180f, 180f, false, topLeft = androidx.compose.ui.geometry.Offset(cx - r, cy - r), size = androidx.compose.ui.geometry.Size(r * 2, r * 2), style = androidx.compose.ui.graphics.drawscope.Stroke(1.5.dp.toPx()))
+            }
+        }
+        StoryMotif.RINGS -> {
+            val cx = w * 0.82f; val cy = h * 0.22f
+            for (i in 1..9) {
+                val r = size.minDimension * (0.12f * i) * (1f + 0.015f * kotlin.math.sin(phase * tau + i))
+                drawCircle(color, r, androidx.compose.ui.geometry.Offset(cx, cy), style = androidx.compose.ui.graphics.drawscope.Stroke(1.5.dp.toPx()))
+            }
+        }
+        StoryMotif.NONE -> {}
     }
 }
 
@@ -1449,14 +1580,18 @@ private fun ShareCardsRow(content: TodayContent, topApp: Holding?) {
     }
 }
 
-/** Renders [bitmap] to a PNG and opens the system share sheet as an IMAGE — every app (Instagram
- * story/post, WhatsApp status/chat, X, LinkedIn, Messages…) takes it natively. */
+/** Writes [bitmap] to a shareable PNG and returns its FileProvider content Uri. */
+private fun saveShareBitmap(context: android.content.Context, bitmap: ImageBitmap): android.net.Uri {
+    val dir = java.io.File(context.cacheDir, "shared").apply { mkdirs() }
+    val file = java.io.File(dir, "dryft-statement.png")
+    file.outputStream().use { bitmap.asAndroidBitmap().compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
+    return androidx.core.content.FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
+}
+
+/** Opens the system share sheet as an IMAGE — every app (IG story/post, WhatsApp, X, LinkedIn…) takes it. */
 private fun shareStatementImage(context: android.content.Context, bitmap: ImageBitmap, caption: String) {
     runCatching {
-        val dir = java.io.File(context.cacheDir, "shared").apply { mkdirs() }
-        val file = java.io.File(dir, "dryft-statement.png")
-        file.outputStream().use { bitmap.asAndroidBitmap().compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
-        val uri = androidx.core.content.FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
+        val uri = saveShareBitmap(context, bitmap)
         val send = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
             type = "image/png"
             putExtra(android.content.Intent.EXTRA_STREAM, uri)
@@ -1467,6 +1602,29 @@ private fun shareStatementImage(context: android.content.Context, bitmap: ImageB
             addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
         })
     }
+}
+
+/** True when Instagram is installed (so we can offer the direct Story deep-link). */
+private fun instagramInstalled(context: android.content.Context): Boolean =
+    runCatching { context.packageManager.getPackageInfo("com.instagram.android", 0); true }.getOrDefault(false)
+
+/** Direct deep-link into the Instagram Stories composer with the card as the background (Spotify-style). */
+private fun shareToInstagramStory(context: android.content.Context, bitmap: ImageBitmap) {
+    runCatching {
+        val uri = saveShareBitmap(context, bitmap)
+        val intent = android.content.Intent("com.instagram.share.ADD_TO_STORY").apply {
+            setDataAndType(uri, "image/png")
+            setPackage("com.instagram.android")
+            putExtra("source_application", context.packageName)
+            addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        context.grantUriPermission("com.instagram.android", uri, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        if (intent.resolveActivity(context.packageManager) != null) {
+            context.startActivity(intent)
+        } else {
+            shareStatementImage(context, bitmap, "My day, tracked with Dryft.") // fallback to the sheet
+        }
+    }.onFailure { shareStatementImage(context, bitmap, "My day, tracked with Dryft.") }
 }
 
 /**
