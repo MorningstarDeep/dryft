@@ -32,6 +32,7 @@ fun TodayScaffold(
     val greeting by vm.greeting.collectAsStateWithLifecycle()
     val mode by vm.mode.collectAsStateWithLifecycle()
     val minuteOfDay by vm.minuteOfDay.collectAsStateWithLifecycle()
+    val sealedToday by vm.sealedToday.collectAsStateWithLifecycle()
     // Time left in the day — a calm, non-ticking figure, recomputed when content/greeting change (open/refresh).
     val remaining = vm.remainingSecondsNow(content.dayStartMs, content.loaded)
     val ctx = LocalContext.current
@@ -54,6 +55,8 @@ fun TodayScaffold(
         onSealDone = vm::sealDone,
         onOpenSeal = vm::openSeal,
         onOpenYesterday = onOpenYesterday,
+        onExitStatement = vm::closeStatement,
+        sealedToday = sealedToday,
         onOpenProfile = onOpenProfile,
         onGrant = { ctx.startActivity(UsageAccess.settingsIntent()) },
     )
@@ -64,7 +67,7 @@ fun TodayScaffold(
  * statement composable, fed yesterday's ledger; books read CLOSED and the date is yesterday's.
  */
 @Composable
-fun YesterdayScaffold(onOpenProfile: () -> Unit) {
+fun YesterdayScaffold(onOpenProfile: () -> Unit, onBack: () -> Unit = {}) {
     val vm = hiltViewModel<TodayViewModel>()
     val content by vm.yesterdayContent.collectAsStateWithLifecycle()
 
@@ -88,6 +91,7 @@ fun YesterdayScaffold(onOpenProfile: () -> Unit) {
         mode = TodayMode.NIGHT,
         minuteOfDay = 0,
         onSealDone = {},
+        onExitStatement = onBack, // "back to the day" leaves yesterday's statement
         onOpenProfile = onOpenProfile,
         onGrant = {},
     )

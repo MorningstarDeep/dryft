@@ -12,7 +12,7 @@ import com.dryft.core.domain.model.UsageEvent
  */
 class SessionBuilder(private val graceGapMs: Long = 45_000) {
 
-    fun build(events: List<UsageEvent>): List<AppSession> {
+    fun build(events: List<UsageEvent>, endMs: Long = 0L): List<AppSession> {
         val app = events
             .filter { it.type == APP_RESUMED || it.type == APP_PAUSED }
             .sortedBy { it.timestampMs }
@@ -40,6 +40,9 @@ class SessionBuilder(private val graceGapMs: Long = 45_000) {
                 else -> {}
             }
         }
+        // Close the still-open session at [endMs] (now): the LIVE foreground app, and any session whose
+        // closing PAUSED never arrived (screen locked mid-app, query window clipped it) — previously dropped.
+        openPkg?.let { if (endMs > openStart) raw += AppSession(it, openStart, endMs) }
 
         val byPkg = raw.sortedWith(compareBy({ it.pkg }, { it.startMs }))
         val merged = mutableListOf<AppSession>()

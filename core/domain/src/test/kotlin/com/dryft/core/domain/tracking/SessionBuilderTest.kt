@@ -17,6 +17,17 @@ class SessionBuilderTest {
         assertEquals(listOf(AppSession("ig", 0, 10_000)), s)
     }
 
+    @Test fun open_session_closed_at_end() {
+        // RESUMED with no PAUSED (live app / lost close event) — previously dropped, now counted to endMs.
+        val s = b.build(listOf(ev("ig", APP_RESUMED, 0)), endMs = 8_000)
+        assertEquals(listOf(AppSession("ig", 0, 8_000)), s)
+    }
+
+    @Test fun open_session_ignored_without_end() {
+        // No endMs (default 0) → no tail; a bare RESUMED yields nothing.
+        assertEquals(emptyList(), b.build(listOf(ev("ig", APP_RESUMED, 0))))
+    }
+
     @Test fun switch_closes_previous() {
         val s = b.build(
             listOf(

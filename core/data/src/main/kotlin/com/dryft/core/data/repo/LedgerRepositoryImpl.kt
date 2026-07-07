@@ -54,7 +54,7 @@ class LedgerRepositoryImpl @Inject constructor(
         val day = DayBoundaries.of(now, offset)
 
         val events = source.events(day.startMs, now)
-        val sessions = sessionBuilder.build(events)
+        val sessions = sessionBuilder.build(events, endMs = now) // count the live/unclosed foreground app too
         val pickups = pickupBuilder.build(events)
         val quickChecks = pickupBuilder.quickCheckCount(pickups)
 

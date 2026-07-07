@@ -322,20 +322,39 @@ class TodayViewModel @Inject constructor(
     // The ritual NEVER auto-plays (founder): at 23:00 the teaser ARMS; tapping it requests the seal.
     private val sealRequested = MutableStateFlow(false)
 
+    // The statement is a place you can LEAVE (founder): closing it returns to the live day view;
+    // the teaser then reads "sealed — read it again" and reopens without replaying the ritual.
+    private val statementOpen = MutableStateFlow(true)
+
     fun setPreview(active: Boolean) {
         preview.value = active
         if (!active) previewSealed.value = false // next preview replays the ritual
     }
 
-    /** The armed teaser was tapped — open the statement (plays the ritual, then night mode). */
+    /** The teaser was tapped — open the statement (the ritual plays only the first time). */
     fun openSeal() {
         sealRequested.value = true
+        statementOpen.value = true
     }
 
-    private data class SealFlags(val preview: Boolean, val previewSealed: Boolean, val requested: Boolean)
+    /** "Back to the day" from inside the statement — also drops the dev preview so the exit works there. */
+    fun closeStatement() {
+        statementOpen.value = false
+        preview.value = false
+        previewSealed.value = false
+    }
+
+    /** True once today's seal has been pressed — drives the teaser's "read it again" state. */
+    val sealedToday: StateFlow<Boolean> =
+        combine(content, settings.lastSealDay) { c, sealDay ->
+            val dayStart = if (c.loaded) c.dayStartMs else localDayStartMs(clock.nowMs())
+            sealDay == dayStart
+        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
+
+    private data class SealFlags(val preview: Boolean, val previewSealed: Boolean, val requested: Boolean, val open: Boolean)
 
     private val sealFlags =
-        combine(preview, previewSealed, sealRequested) { p, ps, r -> SealFlags(p, ps, r) }
+        combine(preview, previewSealed, sealRequested, statementOpen) { p, ps, r, o -> SealFlags(p, ps, r, o) }
 
     /** Day = lean live view (teaser arms at 23:00) · Sealing = ritual (tap-invited) · Night = the statement. */
     val mode: StateFlow<TodayMode> =
@@ -346,7 +365,7 @@ class TodayViewModel @Inject constructor(
                 else -> {
                     val dayStart = if (c.loaded) c.dayStartMs else localDayStartMs(clock.nowMs())
                     when {
-                        sealDay == dayStart -> TodayMode.NIGHT
+                        sealDay == dayStart -> if (f.open) TodayMode.NIGHT else TodayMode.DAY
                         f.requested -> TodayMode.SEALING
                         else -> TodayMode.DAY // armed — waits for the tap, never yanks
                     }
@@ -361,6 +380,7 @@ class TodayViewModel @Inject constructor(
             return
         }
         sealRequested.value = false
+        statementOpen.value = true
         val dayStart = content.value.dayStartMs.takeIf { it > 0 } ?: localDayStartMs(clock.nowMs())
         viewModelScope.launch { settings.setLastSealDay(dayStart) }
     }

@@ -67,7 +67,10 @@ fun DryftNavHost(
             )
         }
         composable(Route.YESTERDAY) {
-            com.dryft.ui.today.YesterdayScaffold(onOpenProfile = { nav.navigate(Route.PROFILE) })
+            com.dryft.ui.today.YesterdayScaffold(
+                onOpenProfile = { nav.navigate(Route.PROFILE) },
+                onBack = { nav.popBackStack() },
+            )
         }
         composable(Route.MERCHANTS) { MerchantsScaffold() }
         composable(Route.STORY) { StoryScaffold() }

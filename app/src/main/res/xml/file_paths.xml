@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<paths>
+    <!-- Rendered statement share cards live here; exposed to other apps via FileProvider. -->
+    <cache-path name="shared" path="shared/" />
+</paths>

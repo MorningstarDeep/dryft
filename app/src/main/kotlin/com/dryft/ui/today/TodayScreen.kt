@@ -44,7 +44,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.graphics.layer.drawLayer
+import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
@@ -99,6 +103,8 @@ fun TodayScreen(
     onSealDone: () -> Unit,
     onOpenSeal: () -> Unit = {},
     onOpenYesterday: () -> Unit = {},
+    onExitStatement: () -> Unit = {},
+    sealedToday: Boolean = false,
     onOpenProfile: () -> Unit,
     onGrant: () -> Unit,
 ) {
@@ -184,11 +190,14 @@ fun TodayScreen(
                     isFirstDay = content.isFirstDay,
                     minuteOfDay = minuteOfDay,
                     armed = minuteOfDay >= TodayViewModel.SEAL_MINUTE,
+                    sealed = sealedToday,
                     onOpenSeal = onOpenSeal,
                 )
             }
             if (!content.isFirstDay) item { YesterdayRow(onOpenYesterday) }
         } else {
+            // The way OUT of the story (founder: a statement you can't leave is a trap, not a page).
+            item { ExitStatementRow(onExitStatement) }
             // NIGHT — ACT I, THE HOOK: the sealed head, then the most intimate fact first (peak-end
             // rule: open personal-small, save the big number for the ~75% peak).
             item { Reveal("nhero") { NightHeroCard(content) } }
@@ -468,6 +477,9 @@ fun TodayScreen(
             // THE SHAREABLES — the five most show-off-worthy facts, built for screenshots (manual swipe).
             item { Reveal("share-rule") { SectionRule("WORTH SHOWING OFF") } }
             item { Reveal("sharecards") { ShareCardsRow(content, topApp) } }
+
+            // The story's back door — a clear, warm way home.
+            item { ExitStatementButton(onExitStatement) }
         }
     }
 
@@ -871,19 +883,26 @@ private fun ChapterCard(ch: ChapterUi) {
                 color = DryftColors.TextHigh.copy(alpha = 0.94f),
             )
             if (ch.topLabel != null) {
-                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 2.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 4.dp)) {
                     if (ch.topIcon != null) {
-                        Image(ch.topIcon, null, Modifier.size(28.dp).clip(RoundedCornerShape(8.dp)))
+                        Image(ch.topIcon, null, Modifier.size(30.dp).clip(RoundedCornerShape(9.dp)))
                         Spacer(Modifier.width(10.dp))
                     }
-                    Text(
-                        "top merchant: ${ch.topLabel}",
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = DryftColors.TextHigh.copy(alpha = 0.8f),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f),
-                    )
+                    // Two rows so a long app name is never cut: small kicker, then the name a touch bigger.
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            "TOP MERCHANT",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = DryftColors.TextHigh.copy(alpha = 0.6f),
+                        )
+                        Text(
+                            ch.topLabel,
+                            style = MaterialTheme.typography.titleMedium,
+                            color = DryftColors.TextHigh,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
                     Text(humanBracket(ch.topSeconds), style = MaterialTheme.typography.titleSmall, color = DryftColors.TextHigh)
                 }
             }
@@ -1164,17 +1183,35 @@ private fun ShareCardsRow(content: TodayContent, topApp: Holding?) {
         }.take(5)
     }
     val ctx = androidx.compose.ui.platform.LocalContext.current
-    androidx.compose.foundation.lazy.LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+    androidx.compose.foundation.lazy.LazyRow(
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        contentPadding = PaddingValues(vertical = 2.dp),
+    ) {
         items(facts.size, key = { facts[it].label }) { i ->
             val fact = facts[i]
-            ShareCard(fact) {
-                val send = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
-                    type = "text/plain"
-                    putExtra(android.content.Intent.EXTRA_TEXT, "${fact.label}: ${fact.figure} — ${fact.line} · tracked by Dryft")
-                }
-                ctx.startActivity(android.content.Intent.createChooser(send, "Share"))
-            }
+            val caption = "${fact.figure} — ${fact.line}\nMy day, tracked with Dryft."
+            ShareCard(fact) { bmp -> shareStatementImage(ctx, bmp, caption) }
         }
+    }
+}
+
+/** Renders [bitmap] to a PNG and opens the system share sheet as an IMAGE — every app (Instagram
+ * story/post, WhatsApp status/chat, X, LinkedIn, Messages…) takes it natively. */
+private fun shareStatementImage(context: android.content.Context, bitmap: ImageBitmap, caption: String) {
+    runCatching {
+        val dir = java.io.File(context.cacheDir, "shared").apply { mkdirs() }
+        val file = java.io.File(dir, "dryft-statement.png")
+        file.outputStream().use { bitmap.asAndroidBitmap().compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
+        val uri = androidx.core.content.FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
+        val send = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
+            type = "image/png"
+            putExtra(android.content.Intent.EXTRA_STREAM, uri)
+            putExtra(android.content.Intent.EXTRA_TEXT, caption)
+            addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        context.startActivity(android.content.Intent.createChooser(send, "Share your statement").apply {
+            addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+        })
     }
 }
 
@@ -1184,58 +1221,59 @@ private fun ShareCardsRow(content: TodayContent, topApp: Holding?) {
  * pull-quote, the wordmark + date as the maker's mark. Built to be screenshotted.
  */
 @Composable
-private fun ShareCard(fact: ShareFactUi, onShare: () -> Unit) {
+private fun ShareCard(fact: ShareFactUi, onShareBitmap: (ImageBitmap) -> Unit) {
     // Full-brightness page; dark colours get lifted so the dark ink always pops.
     val page = if (fact.color.luminance() < 0.28f) lerp(fact.color, Color.White, 0.35f) else fact.color
     val ink = Color(0xFF0C0D12)
     val date = remember { LocalDate.now().format(DateTimeFormatter.ofPattern("d MMM yyyy")) }
     val shape = RoundedCornerShape(26.dp)
-    Box(
-        Modifier
-            .width(280.dp)
-            .aspectRatio(4f / 5f)
-            .clip(shape)
-            .background(page)
-            .border(1.dp, ink.copy(alpha = 0.10f), shape),
-    ) {
-        // The ghost figure — huge, tone-on-tone, whole across the card's full width.
-        GhostFigure(
-            fact.figure,
-            maxSize = 80.sp,
-            color = ink.copy(alpha = 0.08f),
-            modifier = Modifier.align(Alignment.BottomEnd).fillMaxWidth().padding(horizontal = 10.dp).padding(bottom = 44.dp),
-        )
-        Column(Modifier.fillMaxSize().padding(22.dp)) {
-            // Label chip — the document tag.
-            Box(
-                Modifier
-                    .clip(RoundedCornerShape(8.dp))
-                    .background(ink.copy(alpha = 0.10f))
-                    .padding(horizontal = 10.dp, vertical = 5.dp),
-            ) {
-                Text(
-                    fact.label,
-                    style = MaterialTheme.typography.labelMedium,
-                    color = ink.copy(alpha = 0.85f),
-                )
-            }
-            Spacer(Modifier.height(16.dp))
-            // The figure — the hero of the card, Wrapped-scale.
-            Text(
+    val graphicsLayer = rememberGraphicsLayer()
+    val scope = rememberCoroutineScope()
+    Column(Modifier.width(280.dp)) {
+        // The card itself — recorded into a layer so it exports pixel-perfect (the share button lives
+        // OUTSIDE this box, so the shared image is the clean statement only).
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .aspectRatio(4f / 5f)
+                .drawWithContent {
+                    // Compose 2026.06: GraphicsLayer.record(size = layout size) { }, then drawLayer to show it.
+                    graphicsLayer.record { this@drawWithContent.drawContent() }
+                    drawLayer(graphicsLayer)
+                }
+                .clip(shape)
+                .background(page)
+                .border(1.dp, ink.copy(alpha = 0.10f), shape),
+        ) {
+            GhostFigure(
                 fact.figure,
-                style = MaterialTheme.typography.displayLarge.copy(fontWeight = FontWeight.Bold, fontSize = 52.sp, lineHeight = 54.sp),
-                color = ink,
+                maxSize = 80.sp,
+                color = ink.copy(alpha = 0.08f),
+                modifier = Modifier.align(Alignment.BottomEnd).fillMaxWidth().padding(horizontal = 10.dp).padding(bottom = 44.dp),
             )
-            Spacer(Modifier.height(14.dp))
-            // The wit — a pull-quote, not a caption.
-            Text(
-                fact.line,
-                style = MaterialTheme.typography.headlineSmall.copy(fontFamily = SpaceGroteskFamily, fontSize = 21.sp, lineHeight = 27.sp),
-                color = ink.copy(alpha = 0.92f),
-            )
-            Spacer(Modifier.weight(1f))
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
+            Column(Modifier.fillMaxSize().padding(22.dp)) {
+                Box(
+                    Modifier
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(ink.copy(alpha = 0.10f))
+                        .padding(horizontal = 10.dp, vertical = 5.dp),
+                ) {
+                    Text(fact.label, style = MaterialTheme.typography.labelMedium, color = ink.copy(alpha = 0.85f))
+                }
+                Spacer(Modifier.height(16.dp))
+                Text(
+                    fact.figure,
+                    style = MaterialTheme.typography.displayLarge.copy(fontWeight = FontWeight.Bold, fontSize = 52.sp, lineHeight = 54.sp),
+                    color = ink,
+                )
+                Spacer(Modifier.height(14.dp))
+                Text(
+                    fact.line,
+                    style = MaterialTheme.typography.headlineSmall.copy(fontFamily = SpaceGroteskFamily, fontSize = 21.sp, lineHeight = 27.sp),
+                    color = ink.copy(alpha = 0.92f),
+                )
+                Spacer(Modifier.weight(1f))
+                Column {
                     Text(
                         "DRYFT",
                         style = MaterialTheme.typography.labelLarge.copy(fontFamily = SpaceGroteskFamily, letterSpacing = 3.sp, fontWeight = FontWeight.Bold),
@@ -1243,17 +1281,25 @@ private fun ShareCard(fact: ShareFactUi, onShare: () -> Unit) {
                     )
                     Text(date, style = MaterialTheme.typography.labelSmall, color = ink.copy(alpha = 0.6f))
                 }
-                Text(
-                    "share ›",
-                    style = MaterialTheme.typography.labelLarge,
-                    color = page,
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(10.dp))
-                        .background(ink.copy(alpha = 0.85f))
-                        .clickable(onClick = onShare)
-                        .padding(horizontal = 14.dp, vertical = 8.dp),
-                )
             }
+        }
+        Spacer(Modifier.height(10.dp))
+        // The share action, outside the captured image.
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(12.dp))
+                .background(DryftColors.Elevated)
+                .clickable { scope.launch { onShareBitmap(graphicsLayer.toImageBitmap()) } }
+                .padding(vertical = 11.dp),
+            horizontalArrangement = Arrangement.Center,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                "Share this card",
+                style = MaterialTheme.typography.labelLarge.copy(fontFamily = SpaceGroteskFamily),
+                color = DryftColors.TextHigh,
+            )
         }
     }
 }
@@ -1692,9 +1738,14 @@ private fun StampBadge(
  * surface, the unpressed wax stamp, a ghost "11" bleeding off the edge: something is clearly waiting.
  */
 @Composable
-private fun TeaserRow(isFirstDay: Boolean, minuteOfDay: Int, armed: Boolean, onOpenSeal: () -> Unit) {
-    val line = if (armed) "tap to seal the day and read it" else remember(minuteOfDay >= 21 * 60) { teaserLine(isFirstDay, minuteOfDay) }
+private fun TeaserRow(isFirstDay: Boolean, minuteOfDay: Int, armed: Boolean, sealed: Boolean = false, onOpenSeal: () -> Unit) {
+    val line = when {
+        sealed -> "sealed for the night — tap to read it again"
+        armed -> "tap to seal the day and read it"
+        else -> remember(minuteOfDay >= 21 * 60) { teaserLine(isFirstDay, minuteOfDay) }
+    }
     val label = when {
+        sealed -> "THE DAY'S STATEMENT"
         armed -> "THE STATEMENT IS READY"
         minuteOfDay >= 22 * 60 + 45 -> "SEALS IN ${TodayViewModel.SEAL_MINUTE - minuteOfDay}M — LAST ENTRIES POSTING"
         minuteOfDay >= 21 * 60 -> {
@@ -1739,6 +1790,48 @@ private fun TeaserRow(isFirstDay: Boolean, minuteOfDay: Int, armed: Boolean, onO
                 )
             }
         }
+    }
+}
+
+/** The statement's exit, top: quiet, always visible first — you can leave the story any time. */
+@Composable
+private fun ExitStatementRow(onExit: () -> Unit) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(12.dp))
+            .clickable(onClick = onExit)
+            .padding(vertical = 8.dp, horizontal = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text("‹", style = MaterialTheme.typography.titleLarge, color = DryftColors.TextMedium)
+        Text(
+            "back to the day",
+            style = MaterialTheme.typography.labelLarge,
+            color = DryftColors.TextMedium,
+            modifier = Modifier.padding(start = 8.dp),
+        )
+    }
+}
+
+/** The statement's exit, bottom: the warm way home after the story is read. */
+@Composable
+private fun ExitStatementButton(onExit: () -> Unit) {
+    val shape = RoundedCornerShape(18.dp)
+    Box(
+        Modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .background(DryftColors.Elevated)
+            .clickable(onClick = onExit)
+            .padding(vertical = 16.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            "back to today ›",
+            style = MaterialTheme.typography.titleMedium.copy(fontFamily = SpaceGroteskFamily),
+            color = DryftColors.TextHigh,
+        )
     }
 }
 
