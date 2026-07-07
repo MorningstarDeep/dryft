@@ -154,6 +154,11 @@ fun TodayScreen(
     // Night mode is the statement's register: the same page, wider air (one beat at a time).
     val night = mode == TodayMode.NIGHT
 
+    // A quiet watermark behind the hero — one calm motif, slow-drifting, re-picked each app-open (founder).
+    val heroMotif = remember(greeting) {
+        listOf(StoryMotif.CONTOURS, StoryMotif.STRATA, StoryMotif.MESH, StoryMotif.LATTICE, StoryMotif.HALFTONE, StoryMotif.WAVES).random()
+    }
+
     // The first view after the seal plays as the full-screen STORY; the top-of-scroll button replays it.
     var replaying by rememberSaveable { mutableStateOf(false) }
     if (night && content.loaded && (storyPlaying || replaying)) {
@@ -184,7 +189,7 @@ fun TodayScreen(
         if (!night) {
             // DAY MODE — the teller window (seal design §2): balance, the top cards, the raw receipts,
             // and the hook to 11 PM. The story itself works nights.
-            item { Reveal("hero") { HeroCard(content, remaining) } }
+            item { Reveal("hero") { HeroCard(content, remaining, heroMotif) } }
             if (topApp != null) item { Reveal("top") { TopAppCard(topApp, content.spentSeconds) } }
             if (leastApp != null) item { Reveal("least") { LeastAppCard(leastApp) } }
             item { Reveal("offphone") { OffPhoneCard(sleep, offline) } }
@@ -591,7 +596,7 @@ private fun TopBar(onOpenProfile: () -> Unit) {
 }
 
 @Composable
-private fun HeroCard(content: TodayContent, remaining: Long) {
+private fun HeroCard(content: TodayContent, remaining: Long, motif: StoryMotif = StoryMotif.CONTOURS) {
     val accent = LocalCircadianAccent.current
     val date = remember { LocalDate.now().format(DateTimeFormatter.ofPattern("EEEE, d MMM")) }
     val shape = RoundedCornerShape(30.dp)
@@ -600,8 +605,22 @@ private fun HeroCard(content: TodayContent, remaining: Long) {
     val ink = Color(0xFF0C0D12)
     val caption = remember(spentBand(content.spentSeconds)) { spentCaption(content.spentSeconds) }
     val fraction = (remaining.toFloat() / 86_400f).coerceIn(0f, 1f)
+    // A very slow drift, read only in the draw phase so it never triggers recomposition (calm + cheap).
+    val motifPhase by androidx.compose.animation.core.rememberInfiniteTransition(label = "heromotif").animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = androidx.compose.animation.core.infiniteRepeatable(
+            androidx.compose.animation.core.tween(28000, easing = androidx.compose.animation.core.LinearEasing),
+        ),
+        label = "hp",
+    )
     Column(
-        Modifier.fillMaxWidth().frostedGlass(accent, shape).padding(24.dp),
+        Modifier
+            .fillMaxWidth()
+            .frostedGlass(accent, shape)
+            .clip(shape)
+            .drawBehind { drawStoryMotif(motif, ink.copy(alpha = 0.055f), motifPhase) }
+            .padding(24.dp),
     ) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text(date.uppercase(), style = MaterialTheme.typography.labelMedium, color = ink.copy(alpha = 0.7f))
