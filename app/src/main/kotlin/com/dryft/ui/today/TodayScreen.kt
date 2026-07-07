@@ -52,6 +52,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.layer.drawLayer
+import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.draw.drawBehind
@@ -1190,7 +1191,7 @@ private fun TransactionsCard(
 private enum class StoryKind { COVER, STAT, CLOSER }
 
 /** Organic watermark motifs drawn behind each card (topographic contours, water, mountains…). */
-private enum class StoryMotif { NONE, CONTOURS, WAVES, PEAKS, ARCS, RINGS }
+private enum class StoryMotif { NONE, CONTOURS, WAVES, PEAKS, ARCS, RINGS, MESH, STRATA, ORBIT, BLOOM, LATTICE, SPINE, HALFTONE }
 
 /** A real data visual featured as the card's hero (the "dots of everyday"). */
 private enum class StoryViz { NONE, YEAR_DOTS, WAFFLE }
@@ -1210,6 +1211,7 @@ private data class StoryCard(
     val viz: StoryViz = StoryViz.NONE,
     val vizValue: Int = 0, // lit days (365) / percent (100)
     val items: List<StoryRow> = emptyList(), // ranked list (top-5 apps, category apps)
+    val listHero: Boolean = false, // render items[0] as a big hero section, the rest as a list below
     val shareLine: String = "",
 )
 
@@ -1232,35 +1234,35 @@ private fun rememberStoryReel(content: TodayContent, topApp: Holding?): List<Sto
             // Top apps — the Wrapped centerpiece (a ranked list, #1's brand colour).
             if (apps.isNotEmpty()) {
                 val top5 = apps.take(5)
-                add(StoryCard("YOUR TOP APPS", "", "${top5.first().label} led the day", vivid(top5.first().brandColorArgb?.let { Color(it) } ?: accent), ink, motif = StoryMotif.WAVES, items = top5.map { StoryRow(it.label, humanBracket(it.seconds), it.icon) }, shareLine = "My top apps today: " + top5.mapIndexed { i, h -> "${i + 1}. ${h.label}" }.joinToString(", ") + "."))
+                add(StoryCard("YOUR TOP APPS", "", "${top5.first().label} led the day", vivid(top5.first().brandColorArgb?.let { Color(it) } ?: accent), ink, motif = StoryMotif.STRATA, items = top5.map { StoryRow(it.label, humanBracket(it.seconds), it.icon) }, listHero = true, shareLine = "My top apps today: " + top5.mapIndexed { i, h -> "${i + 1}. ${h.label}" }.joinToString(", ") + "."))
             }
             // Favourite aisle — the #1 category and the apps inside it.
             content.categories.firstOrNull()?.let { cat ->
-                add(StoryCard("WHERE IT WENT MOST", cat.category.label, "${humanBracket(cat.seconds)} across ${cat.topApps.size} app${if (cat.topApps.size == 1) "" else "s"}", vivid(categoryColor(cat.category)), ink, motif = StoryMotif.CONTOURS, items = cat.topApps.map { StoryRow(it.label, humanBracket(it.seconds), it.icon) }, shareLine = "My top category today: ${cat.category.label}, ${humanBracket(cat.seconds)}."))
+                add(StoryCard("WHERE IT WENT MOST", cat.category.label, "${humanBracket(cat.seconds)} across ${cat.topApps.size} app${if (cat.topApps.size == 1) "" else "s"}", vivid(categoryColor(cat.category)), ink, motif = StoryMotif.LATTICE, items = cat.topApps.map { StoryRow(it.label, humanBracket(it.seconds), it.icon) }, shareLine = "My top category today: ${cat.category.label}, ${humanBracket(cat.seconds)}."))
             }
             // Favourite time — the hour you lived in the phone most.
             content.rhythm.busiestHour?.takeIf { content.rhythm.busiestSeconds >= 10 * 60 }?.let { h ->
                 add(StoryCard("YOUR GOLDEN HOUR", hourRange(h), "${humanBracket(content.rhythm.busiestSeconds)} — your most-lived-in hour", vivid(Color(CircadianAccent.accentAt(h * 60).toInt())), ink, motif = StoryMotif.ARCS, shareLine = "My peak phone hour today: ${hourRange(h)}."))
             }
             content.facts.wakeToTouchMin?.let { m ->
-                add(StoryCard("THE DAY WAS THIS OLD WHEN THE PHONE JOINED", "${m}m", wakeTouchCaption(m), vivid(Color(CircadianAccent.accentAt(7 * 60).toInt())), ink, motif = StoryMotif.ARCS))
+                add(StoryCard("THE DAY WAS THIS OLD WHEN THE PHONE JOINED", "${m}m", wakeTouchCaption(m), vivid(Color(CircadianAccent.accentAt(7 * 60).toInt())), ink, motif = StoryMotif.BLOOM))
             }
             if (content.facts.doormanLabel != null && content.facts.doormanUnlocks >= 5) {
-                add(StoryCard("THE DOORMAN", content.facts.doormanLabel!!, doormanCaption(content.facts.doormanLabel!!, content.facts.doormanCount, content.facts.doormanUnlocks), vivid(Color(CircadianAccent.accentAt(9 * 60).toInt())), ink, icon = content.facts.doormanIcon, motif = StoryMotif.RINGS))
+                add(StoryCard("THE DOORMAN", content.facts.doormanLabel!!, doormanCaption(content.facts.doormanLabel!!, content.facts.doormanCount, content.facts.doormanUnlocks), vivid(Color(CircadianAccent.accentAt(9 * 60).toInt())), ink, icon = content.facts.doormanIcon, motif = StoryMotif.ORBIT))
             }
             if (content.sessions.sessions >= 3) {
-                add(StoryCard("AVERAGE SITTING", humanBracket(content.sessions.averageSeconds), "across ${content.sessions.sessions} times you picked it up", vivid(Color(CircadianAccent.accentAt(15 * 60).toInt())), ink, motif = StoryMotif.CONTOURS, shareLine = "My average phone sitting today: ${humanBracket(content.sessions.averageSeconds)}."))
+                add(StoryCard("AVERAGE SITTING", humanBracket(content.sessions.averageSeconds), "across ${content.sessions.sessions} times you picked it up", vivid(Color(CircadianAccent.accentAt(15 * 60).toInt())), ink, motif = StoryMotif.SPINE, shareLine = "My average phone sitting today: ${humanBracket(content.sessions.averageSeconds)}."))
             }
             if (content.bestBreakSeconds >= 45 * 60) {
                 add(StoryCard("BEST BREAK", humanBracket(content.bestBreakSeconds), breakDataCaption(content.bestBreakClock, humanBracket(content.bestBreakSeconds)), DryftColors.SealGold, ink, motif = StoryMotif.PEAKS))
             }
             if (content.spentSeconds > 0) {
-                add(StoryCard("THE PHONE'S CUT OF YOUR WAKING HOURS", "${content.awakePct}%", awakeShareCaption(content.awakePct), vivid(accent), ink, motif = StoryMotif.WAVES, viz = StoryViz.WAFFLE, vizValue = content.awakePct, shareLine = "The phone took ${content.awakePct}% of my waking hours today."))
+                add(StoryCard("THE PHONE'S CUT OF YOUR WAKING HOURS", "${content.awakePct}%", awakeShareCaption(content.awakePct), vivid(accent), ink, motif = StoryMotif.MESH, viz = StoryViz.WAFFLE, vizValue = content.awakePct, shareLine = "The phone took ${content.awakePct}% of my waking hours today."))
             }
             if (content.facts.yearDays > 0) {
-                add(StoryCard("AT THIS PACE, IN A YEAR", "${content.facts.yearDays} days", yearCaption(content.facts.yearDays), vivid(Color(CircadianAccent.accentAt(TodayViewModel.SEAL_MINUTE).toInt())), ink, motif = StoryMotif.NONE, viz = StoryViz.YEAR_DOTS, vizValue = content.facts.yearDays, shareLine = "At today's pace, that's ${content.facts.yearDays} days of my year on this screen."))
+                add(StoryCard("AT THIS PACE, IN A YEAR", "${content.facts.yearDays} days", yearCaption(content.facts.yearDays), vivid(Color(CircadianAccent.accentAt(TodayViewModel.SEAL_MINUTE).toInt())), ink, motif = StoryMotif.HALFTONE, viz = StoryViz.YEAR_DOTS, vizValue = content.facts.yearDays, shareLine = "At today's pace, that's ${content.facts.yearDays} days of my year on this screen."))
             }
-            add(StoryCard("THE BOOKS ARE CLOSED", closerCaption(name), "see you at the next pickup", cover, Color.White, kind = StoryKind.CLOSER, motif = StoryMotif.CONTOURS))
+            add(StoryCard("THE BOOKS ARE CLOSED", closerCaption(name), "see you at the next pickup", cover, Color.White, kind = StoryKind.CLOSER, motif = StoryMotif.WAVES))
         }
     }
 }
@@ -1325,6 +1327,22 @@ private fun StatementStory(content: TodayContent, topApp: Holding?, onFinish: ()
             StoryCardBody(card, if (reduced) 0f else drift)
         }
 
+        // Instagram-style tap zones: left third → back, right two-thirds → next (chrome/buttons sit on top).
+        Row(Modifier.fillMaxSize()) {
+            Box(
+                Modifier.weight(1f).fillMaxHeight().clickable(
+                    interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
+                    indication = null,
+                ) { go(index - 1) },
+            )
+            Box(
+                Modifier.weight(2f).fillMaxHeight().clickable(
+                    interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
+                    indication = null,
+                ) { go(index + 1) },
+            )
+        }
+
         // Top chrome: static position bar + back + close (never captured).
         Column(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 14.dp, vertical = 10.dp)) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -1365,7 +1383,7 @@ private fun StatementStory(content: TodayContent, topApp: Holding?, onFinish: ()
                 )
                 if (card.kind == StoryKind.STAT) {
                     Spacer(Modifier.height(8.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Bottom) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                         Text(
                             "share",
                             style = MaterialTheme.typography.labelLarge.copy(fontFamily = SpaceGroteskFamily),
@@ -1382,44 +1400,16 @@ private fun StatementStory(content: TodayContent, topApp: Holding?, onFinish: ()
                                 .padding(horizontal = 16.dp, vertical = 9.dp),
                         )
                         if (remember { instagramInstalled(ctx) }) {
-                            var preparing by remember { mutableStateOf(false) }
-                            var pickMode by remember { mutableStateOf(false) }
-                            // The two mode chips slide up smoothly, just above the button (founder).
-                            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                androidx.compose.animation.AnimatedVisibility(
-                                    visible = pickMode && !preparing,
-                                    enter = androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(160)) +
-                                        androidx.compose.animation.expandVertically(androidx.compose.animation.core.tween(200), expandFrom = Alignment.Bottom),
-                                    exit = androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(120)) +
-                                        androidx.compose.animation.shrinkVertically(androidx.compose.animation.core.tween(140), shrinkTowards = Alignment.Bottom),
-                                ) {
-                                    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                        StoryModeChip("▶  Video", chrome, card.bg) {
-                                            pickMode = false
-                                            scope.launch {
-                                                preparing = true
-                                                val bmp = shareLayer.toImageBitmap()
-                                                if (!shareToInstagramStoryVideo(ctx, bmp)) shareToInstagramStory(ctx, bmp) // fall back to still
-                                                preparing = false
-                                            }
-                                        }
-                                        StoryModeChip("▮  Image", chrome, card.bg) {
-                                            pickMode = false
-                                            scope.launch { shareToInstagramStory(ctx, shareLayer.toImageBitmap()) }
-                                        }
-                                    }
-                                }
-                                Text(
-                                    if (preparing) "Preparing…" else "Instagram Story",
-                                    style = MaterialTheme.typography.labelLarge.copy(fontFamily = SpaceGroteskFamily),
-                                    color = card.bg,
-                                    modifier = Modifier
-                                        .clip(RoundedCornerShape(12.dp))
-                                        .background(chrome.copy(alpha = 0.92f))
-                                        .clickable(enabled = !preparing) { pickMode = !pickMode }
-                                        .padding(horizontal = 16.dp, vertical = 9.dp),
-                                )
-                            }
+                            Text(
+                                "Instagram Story",
+                                style = MaterialTheme.typography.labelLarge.copy(fontFamily = SpaceGroteskFamily),
+                                color = card.bg,
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .background(chrome.copy(alpha = 0.92f))
+                                    .clickable { scope.launch { shareToInstagramStory(ctx, shareLayer.toImageBitmap()) } }
+                                    .padding(horizontal = 16.dp, vertical = 9.dp),
+                            )
                         }
                     }
                 } else {
@@ -1478,8 +1468,39 @@ private fun StoryCardBody(card: StoryCard, phase: Float) {
                     )
                     Text(card.line, style = MaterialTheme.typography.titleMedium.copy(fontFamily = SpaceGroteskFamily), color = card.ink.copy(alpha = 0.7f))
                 }
+                card.items.isNotEmpty() && card.listHero -> {
+                    // Two-section card (founder): #1 as its own hero on top, the rest as a list below.
+                    val hero = card.items.first()
+                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                        if (hero.icon != null) Image(hero.icon, null, Modifier.size(64.dp).clip(RoundedCornerShape(18.dp)))
+                        Column(Modifier.weight(1f).padding(start = 16.dp)) {
+                            Text("#1 · MOST USED", style = MaterialTheme.typography.labelSmall, color = card.ink.copy(alpha = 0.55f))
+                            Text(hero.label, style = MaterialTheme.typography.displaySmall.copy(fontFamily = SpaceGroteskFamily, fontWeight = FontWeight.Bold), color = card.ink, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                            Text(hero.value, style = MaterialTheme.typography.titleLarge.copy(fontFamily = SpaceGroteskFamily), color = card.ink)
+                        }
+                    }
+                    if (card.items.size > 1) {
+                        Box(Modifier.fillMaxWidth().height(1.dp).background(card.ink.copy(alpha = 0.16f)))
+                        Column(verticalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxWidth()) {
+                            card.items.drop(1).forEachIndexed { i, row ->
+                                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                                    Text("${i + 2}", style = MaterialTheme.typography.titleMedium.copy(fontFamily = SpaceGroteskFamily, fontWeight = FontWeight.Bold), color = card.ink.copy(alpha = 0.42f), modifier = Modifier.width(26.dp))
+                                    if (row.icon != null) {
+                                        Image(row.icon, null, Modifier.size(34.dp).clip(RoundedCornerShape(10.dp)))
+                                        Spacer(Modifier.width(12.dp))
+                                    } else {
+                                        Spacer(Modifier.width(6.dp))
+                                    }
+                                    Text(row.label, style = MaterialTheme.typography.bodyLarge.copy(fontFamily = SpaceGroteskFamily), color = card.ink, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                                    Text(row.value, style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold), color = card.ink)
+                                }
+                            }
+                        }
+                    }
+                    Text(card.line, style = MaterialTheme.typography.titleMedium.copy(fontFamily = SpaceGroteskFamily), color = card.ink.copy(alpha = 0.72f))
+                }
                 card.items.isNotEmpty() -> {
-                    // A Wrapped-style ranked list (top apps / a category's apps).
+                    // A Wrapped-style ranked list (a category's apps) under its name.
                     if (card.figure.isNotBlank()) {
                         Text(card.figure, style = MaterialTheme.typography.displayMedium.copy(fontFamily = SpaceGroteskFamily, fontWeight = FontWeight.Bold, lineHeight = 44.sp), color = card.ink)
                     }
@@ -1515,6 +1536,21 @@ private fun StoryCardBody(card: StoryCard, phase: Float) {
                         color = card.ink.copy(alpha = 0.92f),
                     )
                 }
+            }
+        }
+        // Branding baked INTO the captured card, so a shared image reads as "my phone usage, from Dryft".
+        if (card.kind == StoryKind.STAT) {
+            Row(Modifier.align(Alignment.BottomStart), verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    "DRYFT",
+                    style = MaterialTheme.typography.labelMedium.copy(fontFamily = SpaceGroteskFamily, letterSpacing = 2.5.sp, fontWeight = FontWeight.Bold),
+                    color = card.ink,
+                )
+                Text(
+                    "   ·   my screen time, itemized",
+                    style = MaterialTheme.typography.labelSmall.copy(fontFamily = SpaceGroteskFamily),
+                    color = card.ink.copy(alpha = 0.62f),
+                )
             }
         }
     }
@@ -1620,6 +1656,89 @@ private fun DrawScope.drawStoryMotif(motif: StoryMotif, color: Color, phase: Flo
                 drawCircle(color, r, androidx.compose.ui.geometry.Offset(cx, cy), style = androidx.compose.ui.graphics.drawscope.Stroke(1.5.dp.toPx()))
             }
         }
+        StoryMotif.MESH -> {
+            // A gently warped wireframe grid — quiet, technical.
+            val stroke = androidx.compose.ui.graphics.drawscope.Stroke(1.dp.toPx())
+            val cols = 8; val rows = 15
+            for (c in 0..cols) {
+                val x = w * c / cols
+                val dx = w * 0.03f * kotlin.math.sin(phase * tau + c * 0.6f)
+                drawLine(color, androidx.compose.ui.geometry.Offset(x - dx, 0f), androidx.compose.ui.geometry.Offset(x + dx, h), stroke.width)
+            }
+            for (r in 0..rows) {
+                val y = h * r / rows
+                drawLine(color.copy(alpha = color.alpha * 0.7f), androidx.compose.ui.geometry.Offset(0f, y), androidx.compose.ui.geometry.Offset(w, y), stroke.width)
+            }
+        }
+        StoryMotif.STRATA -> {
+            // Sediment bands — many thin wavy layers stacked (the ledger's strata).
+            for (b in 0 until 9) {
+                val baseY = h * (0.22f + b * 0.085f)
+                val amp = h * 0.010f
+                val path = androidx.compose.ui.graphics.Path().apply {
+                    moveTo(0f, baseY)
+                    var x = 0f; val step = w / 48f
+                    while (x <= w) { lineTo(x, baseY + amp * kotlin.math.sin(x / w * tau * 2.2f + phase * tau + b)); x += step }
+                }
+                drawPath(path, color.copy(alpha = color.alpha * (0.5f + 0.05f * b)), style = androidx.compose.ui.graphics.drawscope.Stroke(1.2.dp.toPx()))
+            }
+        }
+        StoryMotif.ORBIT -> {
+            // Tilted orbital ellipses around a low point.
+            val cx = w * 0.72f; val cy = h * 0.74f
+            for (i in 1..5) {
+                val rx = size.minDimension * 0.18f * i
+                val ry = rx * 0.42f
+                rotate(28f + 8f * kotlin.math.sin(phase * tau + i), androidx.compose.ui.geometry.Offset(cx, cy)) {
+                    drawOval(color, topLeft = androidx.compose.ui.geometry.Offset(cx - rx, cy - ry), size = androidx.compose.ui.geometry.Size(rx * 2, ry * 2), style = androidx.compose.ui.graphics.drawscope.Stroke(1.5.dp.toPx()))
+                }
+            }
+        }
+        StoryMotif.BLOOM -> {
+            // A sunburst of rays from the top-left corner.
+            val cx = w * 0.12f; val cy = h * 0.08f
+            val rays = 26
+            for (i in 0 until rays) {
+                val a = (i / rays.toFloat()) * (tau * 0.42f) + 0.15f
+                val len = size.minDimension * (0.7f + 0.12f * kotlin.math.sin(phase * tau + i * 0.5f))
+                drawLine(color, androidx.compose.ui.geometry.Offset(cx, cy), androidx.compose.ui.geometry.Offset(cx + len * kotlin.math.cos(a), cy + len * kotlin.math.sin(a)), 1.dp.toPx())
+            }
+        }
+        StoryMotif.LATTICE -> {
+            // Diagonal crosshatch weave.
+            val stroke = 1.dp.toPx()
+            val gap = w * 0.12f
+            var d = -h
+            while (d < w + h) {
+                val sh = gap * 0.15f * kotlin.math.sin(phase * tau + d / gap)
+                drawLine(color, androidx.compose.ui.geometry.Offset(d + sh, 0f), androidx.compose.ui.geometry.Offset(d + h + sh, h), stroke)
+                drawLine(color.copy(alpha = color.alpha * 0.6f), androidx.compose.ui.geometry.Offset(w - d - sh, 0f), androidx.compose.ui.geometry.Offset(w - d - h - sh, h), stroke)
+                d += gap
+            }
+        }
+        StoryMotif.SPINE -> {
+            // Vertical reeds of varying height from the base (a quiet equalizer).
+            val bars = 26
+            for (i in 0..bars) {
+                val x = w * i / bars
+                val ph = 0.35f + 0.5f * kotlin.math.abs(kotlin.math.sin(i * 0.7f + phase * tau))
+                drawLine(color, androidx.compose.ui.geometry.Offset(x, h), androidx.compose.ui.geometry.Offset(x, h * (1f - ph * 0.55f)), 2.dp.toPx())
+            }
+        }
+        StoryMotif.HALFTONE -> {
+            // A field of dots whose size swells in a slow diagonal wave.
+            val cols = 13; val gap = w / cols
+            var y = gap * 0.5f
+            while (y < h) {
+                var x = gap * 0.5f
+                while (x < w) {
+                    val s = 0.5f + 0.5f * kotlin.math.sin((x + y) / w * tau * 1.6f + phase * tau)
+                    drawCircle(color, gap * 0.10f + gap * 0.16f * s, androidx.compose.ui.geometry.Offset(x, y))
+                    x += gap
+                }
+                y += gap
+            }
+        }
         StoryMotif.NONE -> {}
     }
 }
@@ -1652,26 +1771,15 @@ private fun ReplayStoryCard(onReplay: () -> Unit) {
     }
 }
 
-/** A small mode chip (Video / Image) that floats above the Instagram-Story button. */
-@Composable
-private fun StoryModeChip(label: String, chrome: Color, ink: Color, onClick: () -> Unit) {
-    Text(
-        label,
-        style = MaterialTheme.typography.labelMedium.copy(fontFamily = SpaceGroteskFamily, fontWeight = FontWeight.Bold),
-        color = ink,
-        modifier = Modifier
-            .clip(RoundedCornerShape(10.dp))
-            .background(chrome.copy(alpha = 0.94f))
-            .clickable(onClick = onClick)
-            .padding(horizontal = 14.dp, vertical = 7.dp),
-    )
-}
-
 /** Writes [bitmap] to a shareable PNG and returns its FileProvider content Uri. */
 private fun saveShareBitmap(context: android.content.Context, bitmap: ImageBitmap): android.net.Uri {
     val dir = java.io.File(context.cacheDir, "shared").apply { mkdirs() }
     val file = java.io.File(dir, "dryft-statement.png")
-    file.outputStream().use { bitmap.asAndroidBitmap().compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
+    // toImageBitmap() hands back a HARDWARE bitmap; copy to software ARGB_8888 so the PNG exports full,
+    // clean pixels (crisp HD share, no readback artefacts).
+    val src = bitmap.asAndroidBitmap()
+    val soft = if (src.config == android.graphics.Bitmap.Config.HARDWARE) src.copy(android.graphics.Bitmap.Config.ARGB_8888, false) else src
+    file.outputStream().use { soft.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
     return androidx.core.content.FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
 }
 
@@ -1712,26 +1820,6 @@ private fun shareToInstagramStory(context: android.content.Context, bitmap: Imag
             shareStatementImage(context, bitmap, "My day, tracked with Dryft.") // fallback to the sheet
         }
     }.onFailure { shareStatementImage(context, bitmap, "My day, tracked with Dryft.") }
-}
-
-/**
- * Renders the card as a short animated MP4 (slow zoom + shine) and opens it in the Instagram Stories
- * composer as a *moving* background. Returns false if encoding/deep-link fails, so the caller can fall
- * back to the still image. Encoding runs off the main thread.
- */
-private suspend fun shareToInstagramStoryVideo(context: android.content.Context, bitmap: ImageBitmap): Boolean {
-    val src = bitmap.asAndroidBitmap()
-    val uri = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { renderStatementVideo(context, src) } ?: return false
-    return runCatching {
-        val intent = android.content.Intent("com.instagram.share.ADD_TO_STORY").apply {
-            setDataAndType(uri, "video/mp4")
-            setPackage("com.instagram.android")
-            putExtra("source_application", context.packageName)
-            addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
-        }
-        context.grantUriPermission("com.instagram.android", uri, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
-        intent.resolveActivity(context.packageManager)?.let { context.startActivity(intent); true } ?: false
-    }.getOrDefault(false)
 }
 
 /** The statement signs off — self-aware, the last words signed in the day's ink (the live accent). */
