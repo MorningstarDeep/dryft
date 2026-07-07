@@ -453,6 +453,11 @@ fun TodayScreen(
                 item { Reveal("alloc-n") { NarrationLine(remember { allocationCaption() }) } }
                 item { Reveal("cats") { CategoriesSection(content.categories) } }
             }
+            // The leaderboard — the day's top apps ranked with bars (Wrapped's top-5, before the full receipts).
+            if (appHoldings.size >= 2) {
+                item { Reveal("top5-n") { NarrationLine(remember { "The order they finished in." }) } }
+                item { Reveal("top5") { TopFiveCard(appHoldings) } }
+            }
             item { Reveal("rec-n") { NarrationLine(remember { receiptsCaption() }) } }
             item {
                 Reveal("txn") {
@@ -488,10 +493,8 @@ fun TodayScreen(
             }
             item { Reveal("closer") { CloserCard(content.userName) } }
 
-            // THE SHAREABLES — the five most show-off-worthy facts, built for screenshots (manual swipe).
-            item { Reveal("share-rule") { SectionRule("WORTH SHOWING OFF") } }
-            item { Reveal("sharecards") { ShareCardsRow(content, topApp) } }
-
+            // Sharing lives in the story (per-card) — the scroll stays a clean read. Replay to share.
+            item { ReplayStoryCard { replaying = true } }
             // The story's back door — a clear, warm way home.
             item { ExitStatementButton(onExitStatement) }
         }
@@ -688,6 +691,47 @@ private fun TopAppCard(h: Holding, spentSeconds: Long) {
             style = MaterialTheme.typography.titleLarge.copy(fontFamily = SpaceGroteskFamily, lineHeight = 28.sp),
             color = ink.copy(alpha = 0.92f),
         )
+    }
+}
+
+/** The day's leaderboard — top apps ranked with proportional bars (the Wrapped top-5, in the scroll). */
+@Composable
+private fun TopFiveCard(apps: List<Holding>) {
+    val five = apps.take(5)
+    if (five.size < 2) return
+    val accent = LocalCircadianAccent.current
+    val max = five.first().seconds.coerceAtLeast(1)
+    val shape = RoundedCornerShape(20.dp)
+    Column(
+        Modifier.fillMaxWidth().clip(shape).background(DryftColors.Card).border(1.dp, Color.White.copy(alpha = 0.05f), shape).padding(18.dp),
+        verticalArrangement = Arrangement.spacedBy(15.dp),
+    ) {
+        Text("YOUR TOP ${five.size}", style = MaterialTheme.typography.labelSmall, color = DryftColors.TextFaint)
+        five.forEachIndexed { i, h ->
+            val brand = h.brandColorArgb?.let { Color(it) } ?: accent
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    "${i + 1}",
+                    style = MaterialTheme.typography.titleMedium.copy(fontFamily = SpaceGroteskFamily, fontWeight = FontWeight.Bold),
+                    color = if (i == 0) accent else DryftColors.TextFaint,
+                    modifier = Modifier.width(20.dp),
+                )
+                if (h.icon != null) {
+                    Image(h.icon, null, Modifier.size(34.dp).clip(RoundedCornerShape(10.dp)))
+                    Spacer(Modifier.width(12.dp))
+                } else {
+                    Spacer(Modifier.width(8.dp))
+                }
+                Column(Modifier.weight(1f)) {
+                    Text(h.label, style = MaterialTheme.typography.bodyLarge, color = DryftColors.TextHigh, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Spacer(Modifier.height(5.dp))
+                    Box(Modifier.fillMaxWidth().height(4.dp).clip(RoundedCornerShape(2.dp)).background(DryftColors.Hairline)) {
+                        Box(Modifier.fillMaxWidth((h.seconds.toFloat() / max).coerceIn(0.04f, 1f)).fillMaxHeight().clip(RoundedCornerShape(2.dp)).background(brand))
+                    }
+                }
+                Text(humanBracket(h.seconds), style = MaterialTheme.typography.titleMedium, color = DryftColors.TextHigh, modifier = Modifier.padding(start = 12.dp))
+            }
+        }
     }
 }
 
@@ -1151,6 +1195,9 @@ private enum class StoryMotif { NONE, CONTOURS, WAVES, PEAKS, ARCS, RINGS }
 /** A real data visual featured as the card's hero (the "dots of everyday"). */
 private enum class StoryViz { NONE, YEAR_DOTS, WAFFLE }
 
+/** A ranked row on a list card (top-5 apps, a category's apps). */
+private data class StoryRow(val label: String, val value: String, val icon: ImageBitmap?)
+
 private data class StoryCard(
     val kicker: String,
     val figure: String,
@@ -1162,6 +1209,7 @@ private data class StoryCard(
     val motif: StoryMotif = StoryMotif.CONTOURS,
     val viz: StoryViz = StoryViz.NONE,
     val vizValue: Int = 0, // lit days (365) / percent (100)
+    val items: List<StoryRow> = emptyList(), // ranked list (top-5 apps, category apps)
     val shareLine: String = "",
 )
 
@@ -1171,23 +1219,37 @@ private fun rememberStoryReel(content: TodayContent, topApp: Holding?): List<Sto
     val accent = LocalCircadianAccent.current
     val name = content.userName.trim()
     val date = remember { LocalDate.now().format(DateTimeFormatter.ofPattern("EEEE, d MMMM")) }
-    return remember(content.spentSeconds, content.awakePct, topApp?.key, accent) {
+    return remember(content.dayStartMs, content.spentSeconds, accent) {
         val ink = Color(0xFF0C0D12)
         val cover = Color(0xFF0E0E16)
         fun vivid(c: Color) = if (c.luminance() < 0.30f) lerp(c, Color.White, 0.34f) else c
+        val apps = content.holdings.filter { it.kind == BucketKind.APP }
         buildList {
             add(StoryCard("YOUR STATEMENT · ${date.uppercase()}", if (name.isEmpty()) "Today,\nsealed." else "$name,\nyour day\nis sealed.", "tap through your day →", cover, Color.White, kind = StoryKind.COVER, motif = StoryMotif.RINGS))
             if (content.spentSeconds > 0) {
                 add(StoryCard("YOU SPENT", humanBracket(content.spentSeconds), awakeShareCaption(content.awakePct), vivid(accent), ink, motif = StoryMotif.CONTOURS, shareLine = "I spent ${humanBracket(content.spentSeconds)} on my phone today."))
             }
+            // Top apps — the Wrapped centerpiece (a ranked list, #1's brand colour).
+            if (apps.isNotEmpty()) {
+                val top5 = apps.take(5)
+                add(StoryCard("YOUR TOP APPS", "", "${top5.first().label} led the day", vivid(top5.first().brandColorArgb?.let { Color(it) } ?: accent), ink, motif = StoryMotif.WAVES, items = top5.map { StoryRow(it.label, humanBracket(it.seconds), it.icon) }, shareLine = "My top apps today: " + top5.mapIndexed { i, h -> "${i + 1}. ${h.label}" }.joinToString(", ") + "."))
+            }
+            // Favourite aisle — the #1 category and the apps inside it.
+            content.categories.firstOrNull()?.let { cat ->
+                add(StoryCard("WHERE IT WENT MOST", cat.category.label, "${humanBracket(cat.seconds)} across ${cat.topApps.size} app${if (cat.topApps.size == 1) "" else "s"}", vivid(categoryColor(cat.category)), ink, motif = StoryMotif.CONTOURS, items = cat.topApps.map { StoryRow(it.label, humanBracket(it.seconds), it.icon) }, shareLine = "My top category today: ${cat.category.label}, ${humanBracket(cat.seconds)}."))
+            }
+            // Favourite time — the hour you lived in the phone most.
+            content.rhythm.busiestHour?.takeIf { content.rhythm.busiestSeconds >= 10 * 60 }?.let { h ->
+                add(StoryCard("YOUR GOLDEN HOUR", hourRange(h), "${humanBracket(content.rhythm.busiestSeconds)} — your most-lived-in hour", vivid(Color(CircadianAccent.accentAt(h * 60).toInt())), ink, motif = StoryMotif.ARCS, shareLine = "My peak phone hour today: ${hourRange(h)}."))
+            }
             content.facts.wakeToTouchMin?.let { m ->
                 add(StoryCard("THE DAY WAS THIS OLD WHEN THE PHONE JOINED", "${m}m", wakeTouchCaption(m), vivid(Color(CircadianAccent.accentAt(7 * 60).toInt())), ink, motif = StoryMotif.ARCS))
             }
-            if (topApp != null) {
-                add(StoryCard("YOUR HEADLINER", topApp.label, "${humanBracket(topApp.seconds)} — ${topAppCaption(appTone(topApp.key), topApp.label, content.spentSeconds)}", vivid(topApp.brandColorArgb?.let { Color(it) } ?: accent), ink, icon = topApp.icon, motif = StoryMotif.WAVES, shareLine = "My headliner today: ${topApp.label}, ${humanBracket(topApp.seconds)}."))
-            }
             if (content.facts.doormanLabel != null && content.facts.doormanUnlocks >= 5) {
                 add(StoryCard("THE DOORMAN", content.facts.doormanLabel!!, doormanCaption(content.facts.doormanLabel!!, content.facts.doormanCount, content.facts.doormanUnlocks), vivid(Color(CircadianAccent.accentAt(9 * 60).toInt())), ink, icon = content.facts.doormanIcon, motif = StoryMotif.RINGS))
+            }
+            if (content.sessions.sessions >= 3) {
+                add(StoryCard("AVERAGE SITTING", humanBracket(content.sessions.averageSeconds), "across ${content.sessions.sessions} times you picked it up", vivid(Color(CircadianAccent.accentAt(15 * 60).toInt())), ink, motif = StoryMotif.CONTOURS, shareLine = "My average phone sitting today: ${humanBracket(content.sessions.averageSeconds)}."))
             }
             if (content.bestBreakSeconds >= 45 * 60) {
                 add(StoryCard("BEST BREAK", humanBracket(content.bestBreakSeconds), breakDataCaption(content.bestBreakClock, humanBracket(content.bestBreakSeconds)), DryftColors.SealGold, ink, motif = StoryMotif.PEAKS))
@@ -1303,7 +1365,7 @@ private fun StatementStory(content: TodayContent, topApp: Holding?, onFinish: ()
                 )
                 if (card.kind == StoryKind.STAT) {
                     Spacer(Modifier.height(8.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Bottom) {
                         Text(
                             "share",
                             style = MaterialTheme.typography.labelLarge.copy(fontFamily = SpaceGroteskFamily),
@@ -1320,16 +1382,44 @@ private fun StatementStory(content: TodayContent, topApp: Holding?, onFinish: ()
                                 .padding(horizontal = 16.dp, vertical = 9.dp),
                         )
                         if (remember { instagramInstalled(ctx) }) {
-                            Text(
-                                "Instagram Story",
-                                style = MaterialTheme.typography.labelLarge.copy(fontFamily = SpaceGroteskFamily),
-                                color = card.bg,
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(12.dp))
-                                    .background(chrome.copy(alpha = 0.92f))
-                                    .clickable { scope.launch { shareToInstagramStory(ctx, shareLayer.toImageBitmap()) } }
-                                    .padding(horizontal = 16.dp, vertical = 9.dp),
-                            )
+                            var preparing by remember { mutableStateOf(false) }
+                            var pickMode by remember { mutableStateOf(false) }
+                            // The two mode chips slide up smoothly, just above the button (founder).
+                            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                androidx.compose.animation.AnimatedVisibility(
+                                    visible = pickMode && !preparing,
+                                    enter = androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(160)) +
+                                        androidx.compose.animation.expandVertically(androidx.compose.animation.core.tween(200), expandFrom = Alignment.Bottom),
+                                    exit = androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(120)) +
+                                        androidx.compose.animation.shrinkVertically(androidx.compose.animation.core.tween(140), shrinkTowards = Alignment.Bottom),
+                                ) {
+                                    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                        StoryModeChip("▶  Video", chrome, card.bg) {
+                                            pickMode = false
+                                            scope.launch {
+                                                preparing = true
+                                                val bmp = shareLayer.toImageBitmap()
+                                                if (!shareToInstagramStoryVideo(ctx, bmp)) shareToInstagramStory(ctx, bmp) // fall back to still
+                                                preparing = false
+                                            }
+                                        }
+                                        StoryModeChip("▮  Image", chrome, card.bg) {
+                                            pickMode = false
+                                            scope.launch { shareToInstagramStory(ctx, shareLayer.toImageBitmap()) }
+                                        }
+                                    }
+                                }
+                                Text(
+                                    if (preparing) "Preparing…" else "Instagram Story",
+                                    style = MaterialTheme.typography.labelLarge.copy(fontFamily = SpaceGroteskFamily),
+                                    color = card.bg,
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(12.dp))
+                                        .background(chrome.copy(alpha = 0.92f))
+                                        .clickable(enabled = !preparing) { pickMode = !pickMode }
+                                        .padding(horizontal = 16.dp, vertical = 9.dp),
+                                )
+                            }
                         }
                     }
                 } else {
@@ -1387,6 +1477,28 @@ private fun StoryCardBody(card: StoryCard, phase: Float) {
                         color = card.ink,
                     )
                     Text(card.line, style = MaterialTheme.typography.titleMedium.copy(fontFamily = SpaceGroteskFamily), color = card.ink.copy(alpha = 0.7f))
+                }
+                card.items.isNotEmpty() -> {
+                    // A Wrapped-style ranked list (top apps / a category's apps).
+                    if (card.figure.isNotBlank()) {
+                        Text(card.figure, style = MaterialTheme.typography.displayMedium.copy(fontFamily = SpaceGroteskFamily, fontWeight = FontWeight.Bold, lineHeight = 44.sp), color = card.ink)
+                    }
+                    Column(verticalArrangement = Arrangement.spacedBy(14.dp), modifier = Modifier.fillMaxWidth()) {
+                        card.items.forEachIndexed { i, row ->
+                            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                                Text("${i + 1}", style = MaterialTheme.typography.titleLarge.copy(fontFamily = SpaceGroteskFamily, fontWeight = FontWeight.Bold), color = card.ink.copy(alpha = 0.42f), modifier = Modifier.width(30.dp))
+                                if (row.icon != null) {
+                                    Image(row.icon, null, Modifier.size(38.dp).clip(RoundedCornerShape(11.dp)))
+                                    Spacer(Modifier.width(12.dp))
+                                } else {
+                                    Spacer(Modifier.width(6.dp))
+                                }
+                                Text(row.label, style = MaterialTheme.typography.titleMedium.copy(fontFamily = SpaceGroteskFamily), color = card.ink, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                                Text(row.value, style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold), color = card.ink)
+                            }
+                        }
+                    }
+                    Text(card.line, style = MaterialTheme.typography.titleMedium.copy(fontFamily = SpaceGroteskFamily), color = card.ink.copy(alpha = 0.72f))
                 }
                 card.viz != StoryViz.NONE -> {
                     // The figure sits atop its own real data visual (the "dots of everyday").
@@ -1512,72 +1624,47 @@ private fun DrawScope.drawStoryMotif(motif: StoryMotif, color: Color, phase: Flo
     }
 }
 
-/** One share-worthy fact, styled to be screenshotted or sent. */
-private data class ShareFactUi(val label: String, val figure: String, val line: String, val color: Color)
-
-/** The five most share-worthy facts of the day — a manual-swipe row of statement cards. */
+/** Bottom-of-scroll CTA: replay the full-screen story (where per-card sharing lives). */
 @Composable
-private fun ShareCardsRow(content: TodayContent, topApp: Holding?) {
+private fun ReplayStoryCard(onReplay: () -> Unit) {
     val accent = LocalCircadianAccent.current
-    val facts = remember(content.spentSeconds, content.awakePct) {
-        buildList {
-            if (content.spentSeconds > 0) {
-                add(ShareFactUi("SPENT TODAY", humanBracket(content.spentSeconds), awakeShareCaption(content.awakePct), accent))
-            }
-            if (content.facts.yearDays > 0) {
-                add(
-                    ShareFactUi(
-                        "A YEAR AT THIS PACE",
-                        "${content.facts.yearDays} days",
-                        yearCaption(content.facts.yearDays),
-                        Color(CircadianAccent.accentAt(TodayViewModel.SEAL_MINUTE).toInt()),
-                    ),
-                )
-            }
-            if (topApp != null) {
-                add(
-                    ShareFactUi(
-                        "THE HEADLINER",
-                        humanBracket(topApp.seconds),
-                        topAppCaption(appTone(topApp.key), topApp.label, content.spentSeconds),
-                        topApp.brandColorArgb?.let { Color(it) } ?: accent,
-                    ),
-                )
-            }
-            if (content.bestBreakSeconds >= 45 * 60) {
-                add(
-                    ShareFactUi(
-                        "BEST BREAK",
-                        humanBracket(content.bestBreakSeconds),
-                        breakDataCaption(content.bestBreakClock, humanBracket(content.bestBreakSeconds)),
-                        DryftColors.SealGold,
-                    ),
-                )
-            }
-            if (content.glance.pickups > 0) {
-                add(
-                    ShareFactUi(
-                        "PICKUPS",
-                        content.glance.pickups.toString(),
-                        if (content.facts.pulseAvgSec > 0) pulseCaption(humanBracket(content.facts.pulseAvgSec), content.facts.pulseFastestSec)
-                        else "picked up, put down, repeated",
-                        chapterTint("Evening"),
-                    ),
-                )
-            }
-        }.take(5)
-    }
-    val ctx = androidx.compose.ui.platform.LocalContext.current
-    androidx.compose.foundation.lazy.LazyRow(
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-        contentPadding = PaddingValues(vertical = 2.dp),
+    val shape = RoundedCornerShape(20.dp)
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .background(lerp(accent, DryftColors.Base, 0.82f))
+            .border(1.dp, accent.copy(alpha = 0.30f), shape)
+            .clickable(onClick = onReplay)
+            .padding(18.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        items(facts.size, key = { facts[it].label }) { i ->
-            val fact = facts[i]
-            val caption = "${fact.figure} — ${fact.line}\nMy day, tracked with Dryft."
-            ShareCard(fact) { bmp -> shareStatementImage(ctx, bmp, caption) }
+        Box(
+            Modifier.size(46.dp).clip(androidx.compose.foundation.shape.CircleShape).background(accent.copy(alpha = 0.16f)).border(1.5.dp, accent, androidx.compose.foundation.shape.CircleShape),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text("▶", style = MaterialTheme.typography.titleMedium, color = accent)
+        }
+        Column(Modifier.weight(1f).padding(start = 14.dp)) {
+            Text("REPLAY YOUR STATEMENT", style = MaterialTheme.typography.labelSmall, color = DryftColors.TextFaint)
+            Text("play it back — and share the moments", style = MaterialTheme.typography.titleMedium.copy(fontFamily = SpaceGroteskFamily), color = DryftColors.TextHigh)
         }
     }
+}
+
+/** A small mode chip (Video / Image) that floats above the Instagram-Story button. */
+@Composable
+private fun StoryModeChip(label: String, chrome: Color, ink: Color, onClick: () -> Unit) {
+    Text(
+        label,
+        style = MaterialTheme.typography.labelMedium.copy(fontFamily = SpaceGroteskFamily, fontWeight = FontWeight.Bold),
+        color = ink,
+        modifier = Modifier
+            .clip(RoundedCornerShape(10.dp))
+            .background(chrome.copy(alpha = 0.94f))
+            .clickable(onClick = onClick)
+            .padding(horizontal = 14.dp, vertical = 7.dp),
+    )
 }
 
 /** Writes [bitmap] to a shareable PNG and returns its FileProvider content Uri. */
@@ -1628,92 +1715,23 @@ private fun shareToInstagramStory(context: android.content.Context, bitmap: Imag
 }
 
 /**
- * A statement share card, Wrapped-grade (research: flat VIVID solids + type-as-hero + reduced palette —
- * the 2025 turn): the fact's colour at full brightness, dark ink, a massive figure, the wit as a
- * pull-quote, the wordmark + date as the maker's mark. Built to be screenshotted.
+ * Renders the card as a short animated MP4 (slow zoom + shine) and opens it in the Instagram Stories
+ * composer as a *moving* background. Returns false if encoding/deep-link fails, so the caller can fall
+ * back to the still image. Encoding runs off the main thread.
  */
-@Composable
-private fun ShareCard(fact: ShareFactUi, onShareBitmap: (ImageBitmap) -> Unit) {
-    // Full-brightness page; dark colours get lifted so the dark ink always pops.
-    val page = if (fact.color.luminance() < 0.28f) lerp(fact.color, Color.White, 0.35f) else fact.color
-    val ink = Color(0xFF0C0D12)
-    val date = remember { LocalDate.now().format(DateTimeFormatter.ofPattern("d MMM yyyy")) }
-    val shape = RoundedCornerShape(26.dp)
-    val graphicsLayer = rememberGraphicsLayer()
-    val scope = rememberCoroutineScope()
-    Column(Modifier.width(280.dp)) {
-        // The card itself — recorded into a layer so it exports pixel-perfect (the share button lives
-        // OUTSIDE this box, so the shared image is the clean statement only).
-        Box(
-            Modifier
-                .fillMaxWidth()
-                .aspectRatio(4f / 5f)
-                .drawWithContent {
-                    // Compose 2026.06: GraphicsLayer.record(size = layout size) { }, then drawLayer to show it.
-                    graphicsLayer.record { this@drawWithContent.drawContent() }
-                    drawLayer(graphicsLayer)
-                }
-                .clip(shape)
-                .background(page)
-                .border(1.dp, ink.copy(alpha = 0.10f), shape),
-        ) {
-            GhostFigure(
-                fact.figure,
-                maxSize = 80.sp,
-                color = ink.copy(alpha = 0.08f),
-                modifier = Modifier.align(Alignment.BottomEnd).fillMaxWidth().padding(horizontal = 10.dp).padding(bottom = 44.dp),
-            )
-            Column(Modifier.fillMaxSize().padding(22.dp)) {
-                Box(
-                    Modifier
-                        .clip(RoundedCornerShape(8.dp))
-                        .background(ink.copy(alpha = 0.10f))
-                        .padding(horizontal = 10.dp, vertical = 5.dp),
-                ) {
-                    Text(fact.label, style = MaterialTheme.typography.labelMedium, color = ink.copy(alpha = 0.85f))
-                }
-                Spacer(Modifier.height(16.dp))
-                Text(
-                    fact.figure,
-                    style = MaterialTheme.typography.displayLarge.copy(fontWeight = FontWeight.Bold, fontSize = 52.sp, lineHeight = 54.sp),
-                    color = ink,
-                )
-                Spacer(Modifier.height(14.dp))
-                Text(
-                    fact.line,
-                    style = MaterialTheme.typography.headlineSmall.copy(fontFamily = SpaceGroteskFamily, fontSize = 21.sp, lineHeight = 27.sp),
-                    color = ink.copy(alpha = 0.92f),
-                )
-                Spacer(Modifier.weight(1f))
-                Column {
-                    Text(
-                        "DRYFT",
-                        style = MaterialTheme.typography.labelLarge.copy(fontFamily = SpaceGroteskFamily, letterSpacing = 3.sp, fontWeight = FontWeight.Bold),
-                        color = ink,
-                    )
-                    Text(date, style = MaterialTheme.typography.labelSmall, color = ink.copy(alpha = 0.6f))
-                }
-            }
+private suspend fun shareToInstagramStoryVideo(context: android.content.Context, bitmap: ImageBitmap): Boolean {
+    val src = bitmap.asAndroidBitmap()
+    val uri = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { renderStatementVideo(context, src) } ?: return false
+    return runCatching {
+        val intent = android.content.Intent("com.instagram.share.ADD_TO_STORY").apply {
+            setDataAndType(uri, "video/mp4")
+            setPackage("com.instagram.android")
+            putExtra("source_application", context.packageName)
+            addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }
-        Spacer(Modifier.height(10.dp))
-        // The share action, outside the captured image.
-        Row(
-            Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(12.dp))
-                .background(DryftColors.Elevated)
-                .clickable { scope.launch { onShareBitmap(graphicsLayer.toImageBitmap()) } }
-                .padding(vertical = 11.dp),
-            horizontalArrangement = Arrangement.Center,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(
-                "Share this card",
-                style = MaterialTheme.typography.labelLarge.copy(fontFamily = SpaceGroteskFamily),
-                color = DryftColors.TextHigh,
-            )
-        }
-    }
+        context.grantUriPermission("com.instagram.android", uri, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        intent.resolveActivity(context.packageManager)?.let { context.startActivity(intent); true } ?: false
+    }.getOrDefault(false)
 }
 
 /** The statement signs off — self-aware, the last words signed in the day's ink (the live accent). */
