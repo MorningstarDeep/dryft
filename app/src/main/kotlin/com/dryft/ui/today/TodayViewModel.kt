@@ -326,6 +326,17 @@ class TodayViewModel @Inject constructor(
     // the teaser then reads "sealed — read it again" and reopens without replaying the ritual.
     private val statementOpen = MutableStateFlow(true)
 
+    // The first view after the seal plays as a full-screen STORY (Spotify-Wrapped style); it then drops
+    // into the scroll. A replay button re-launches it. This flag = "auto-play the story now" (set by the
+    // seal reveal, cleared when the story finishes).
+    private val playStory = MutableStateFlow(false)
+    val storyPlaying: StateFlow<Boolean> = playStory
+
+    /** The story finished (or was skipped) — fall through to the scroll statement. */
+    fun storyDone() {
+        playStory.value = false
+    }
+
     fun setPreview(active: Boolean) {
         preview.value = active
         if (!active) previewSealed.value = false // next preview replays the ritual
@@ -375,6 +386,7 @@ class TodayViewModel @Inject constructor(
 
     /** The ritual finished (or was skipped). Real seal persists; a preview seal only lasts the session. */
     fun sealDone() {
+        playStory.value = true // the seal reveal → the first view auto-plays as the full-screen story
         if (preview.value) {
             previewSealed.value = true
             return

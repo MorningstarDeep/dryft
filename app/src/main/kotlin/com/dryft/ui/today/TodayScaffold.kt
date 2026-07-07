@@ -33,6 +33,7 @@ fun TodayScaffold(
     val mode by vm.mode.collectAsStateWithLifecycle()
     val minuteOfDay by vm.minuteOfDay.collectAsStateWithLifecycle()
     val sealedToday by vm.sealedToday.collectAsStateWithLifecycle()
+    val storyPlaying by vm.storyPlaying.collectAsStateWithLifecycle()
     // Time left in the day — a calm, non-ticking figure, recomputed when content/greeting change (open/refresh).
     val remaining = vm.remainingSecondsNow(content.dayStartMs, content.loaded)
     val ctx = LocalContext.current
@@ -57,6 +58,8 @@ fun TodayScaffold(
         onOpenYesterday = onOpenYesterday,
         onExitStatement = vm::closeStatement,
         sealedToday = sealedToday,
+        storyPlaying = storyPlaying,
+        onStoryDone = vm::storyDone,
         onOpenProfile = onOpenProfile,
         onGrant = { ctx.startActivity(UsageAccess.settingsIntent()) },
     )

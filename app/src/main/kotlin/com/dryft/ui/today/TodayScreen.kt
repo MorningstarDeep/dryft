@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -37,6 +38,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -105,6 +107,8 @@ fun TodayScreen(
     onOpenYesterday: () -> Unit = {},
     onExitStatement: () -> Unit = {},
     sealedToday: Boolean = false,
+    storyPlaying: Boolean = false,
+    onStoryDone: () -> Unit = {},
     onOpenProfile: () -> Unit,
     onGrant: () -> Unit,
 ) {
@@ -146,6 +150,14 @@ fun TodayScreen(
     val listState = rememberLazyListState()
     // Night mode is the statement's register: the same page, wider air (one beat at a time).
     val night = mode == TodayMode.NIGHT
+
+    // The first view after the seal plays as the full-screen STORY; the top-of-scroll button replays it.
+    var replaying by rememberSaveable { mutableStateOf(false) }
+    if (night && content.loaded && (storyPlaying || replaying)) {
+        StatementStory(content, topApp, onFinish = { replaying = false; onStoryDone() })
+        return
+    }
+
     val shownGreeting = if (night) remember(content.userName) { nightGreeting(content.userName) } else greeting
 
     LazyColumn(
@@ -196,8 +208,8 @@ fun TodayScreen(
             }
             if (!content.isFirstDay) item { YesterdayRow(onOpenYesterday) }
         } else {
-            // The way OUT of the story (founder: a statement you can't leave is a trap, not a page).
-            item { ExitStatementRow(onExitStatement) }
+            // The way OUT of the story + a way to REPLAY the full-screen story (founder).
+            item { StatementTopBar(onExit = onExitStatement, onReplay = { replaying = true }) }
             // NIGHT — ACT I, THE HOOK: the sealed head, then the most intimate fact first (peak-end
             // rule: open personal-small, save the big number for the ~75% peak).
             item { Reveal("nhero") { NightHeroCard(content) } }
@@ -1127,6 +1139,248 @@ private fun TransactionsCard(
     }
 }
 
+// ————————————— PLAY YOUR STATEMENT — the full-screen story (Spotify-Wrapped-grade) —————————————
+
+private enum class StoryKind { COVER, STAT, CLOSER }
+
+private data class StoryCard(
+    val kicker: String,
+    val figure: String,
+    val line: String,
+    val bg: Color,
+    val ink: Color,
+    val icon: ImageBitmap? = null,
+    val kind: StoryKind = StoryKind.STAT,
+    val shareLine: String = "",
+)
+
+/** The curated highlight reel — the peaks of the day, in narrative order (Wrapped keeps it to the best ~9). */
+@Composable
+private fun rememberStoryReel(content: TodayContent, topApp: Holding?): List<StoryCard> {
+    val accent = LocalCircadianAccent.current
+    val name = content.userName.trim()
+    val date = remember { LocalDate.now().format(DateTimeFormatter.ofPattern("EEEE, d MMMM")) }
+    return remember(content.spentSeconds, content.awakePct, topApp?.key, accent) {
+        val ink = Color(0xFF0C0D12)
+        val cover = Color(0xFF0E0E16)
+        fun vivid(c: Color) = if (c.luminance() < 0.30f) lerp(c, Color.White, 0.34f) else c
+        buildList {
+            add(StoryCard("YOUR STATEMENT · ${date.uppercase()}", if (name.isEmpty()) "Today,\nsealed." else "$name,\nyour day\nis sealed.", "tap through your day →", cover, Color.White, kind = StoryKind.COVER))
+            if (content.spentSeconds > 0) {
+                add(StoryCard("YOU SPENT", humanBracket(content.spentSeconds), awakeShareCaption(content.awakePct), vivid(accent), ink, shareLine = "I spent ${humanBracket(content.spentSeconds)} on my phone today."))
+            }
+            content.facts.wakeToTouchMin?.let { m ->
+                add(StoryCard("THE DAY WAS THIS OLD WHEN THE PHONE JOINED", "${m}m", wakeTouchCaption(m), vivid(Color(CircadianAccent.accentAt(7 * 60).toInt())), ink))
+            }
+            if (topApp != null) {
+                add(StoryCard("YOUR HEADLINER", topApp.label, "${humanBracket(topApp.seconds)} — ${topAppCaption(appTone(topApp.key), topApp.label, content.spentSeconds)}", vivid(topApp.brandColorArgb?.let { Color(it) } ?: accent), ink, icon = topApp.icon, shareLine = "My headliner today: ${topApp.label}, ${humanBracket(topApp.seconds)}."))
+            }
+            if (content.facts.doormanLabel != null && content.facts.doormanUnlocks >= 5) {
+                add(StoryCard("THE DOORMAN", content.facts.doormanLabel!!, doormanCaption(content.facts.doormanLabel!!, content.facts.doormanCount, content.facts.doormanUnlocks), vivid(Color(CircadianAccent.accentAt(9 * 60).toInt())), ink, icon = content.facts.doormanIcon))
+            }
+            if (content.bestBreakSeconds >= 45 * 60) {
+                add(StoryCard("BEST BREAK", humanBracket(content.bestBreakSeconds), breakDataCaption(content.bestBreakClock, humanBracket(content.bestBreakSeconds)), DryftColors.SealGold, ink))
+            }
+            if (content.spentSeconds > 0) {
+                add(StoryCard("THE PHONE'S CUT OF YOUR WAKING HOURS", "${content.awakePct}%", awakeShareCaption(content.awakePct), vivid(accent), ink, shareLine = "The phone took ${content.awakePct}% of my waking hours today."))
+            }
+            if (content.facts.yearDays > 0) {
+                add(StoryCard("AT THIS PACE, IN A YEAR", "${content.facts.yearDays} days", yearCaption(content.facts.yearDays), vivid(Color(CircadianAccent.accentAt(TodayViewModel.SEAL_MINUTE).toInt())), ink, shareLine = "At today's pace, that's ${content.facts.yearDays} days of my year on this screen."))
+            }
+            add(StoryCard("THE BOOKS ARE CLOSED", closerCaption(name), "see you at the next pickup", cover, Color.White, kind = StoryKind.CLOSER))
+        }
+    }
+}
+
+/**
+ * The story player (founder: user-paced): full-screen vivid cards advanced by a single floating glass
+ * circle — no auto-advance. Fade+scale entry per card, static position bar, per-card image share.
+ */
+@Composable
+private fun StatementStory(content: TodayContent, topApp: Holding?, onFinish: () -> Unit) {
+    val cards = rememberStoryReel(content, topApp)
+    if (cards.isEmpty()) {
+        LaunchedEffect(Unit) { onFinish() }
+        return
+    }
+    val reduced = rememberReducedMotion()
+    var index by remember { mutableStateOf(0) }
+    val enter = remember { Animatable(0f) }
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    val scope = rememberCoroutineScope()
+    val shareLayer = rememberGraphicsLayer()
+
+    fun go(to: Int) {
+        when {
+            to < 0 -> {}
+            to >= cards.size -> onFinish()
+            else -> index = to
+        }
+    }
+
+    LaunchedEffect(index) {
+        enter.snapTo(0f)
+        enter.animateTo(1f, tween(if (reduced) 0 else 460, easing = androidx.compose.animation.core.EaseOutCubic))
+    }
+
+    val card = cards[index]
+    val chrome = card.ink
+    Box(Modifier.fillMaxSize().background(card.bg)) {
+        // The card body — recorded (with its bg) so Share exports the clean card, no chrome.
+        Box(
+            Modifier
+                .fillMaxSize()
+                .graphicsLayer {
+                    alpha = enter.value
+                    val s = 0.95f + 0.05f * enter.value
+                    scaleX = s; scaleY = s
+                }
+                .drawWithContent {
+                    shareLayer.record { this@drawWithContent.drawContent() }
+                    drawLayer(shareLayer)
+                },
+        ) {
+            StoryCardBody(card)
+        }
+
+        // Top chrome: static position bar + back + close (never captured).
+        Column(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 14.dp, vertical = 10.dp)) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                cards.indices.forEach { i ->
+                    Box(Modifier.weight(1f).height(3.dp).clip(RoundedCornerShape(2.dp)).background(chrome.copy(alpha = if (i <= index) 0.9f else 0.25f)))
+                }
+            }
+            Spacer(Modifier.height(10.dp))
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                if (index > 0) {
+                    Text(
+                        "‹ back",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = chrome.copy(alpha = 0.75f),
+                        modifier = Modifier.clip(RoundedCornerShape(10.dp)).clickable { go(index - 1) }.padding(horizontal = 8.dp, vertical = 4.dp),
+                    )
+                }
+                Spacer(Modifier.weight(1f))
+                Text(
+                    "✕",
+                    style = MaterialTheme.typography.titleMedium,
+                    color = chrome.copy(alpha = 0.8f),
+                    modifier = Modifier.clip(RoundedCornerShape(50)).clickable(onClick = onFinish).padding(8.dp),
+                )
+            }
+        }
+
+        // Bottom: DRYFT + share (left) · skip (center) · the floating continue circle (right).
+        Row(
+            Modifier.align(Alignment.BottomCenter).fillMaxWidth().navigationBarsPadding().padding(horizontal = 20.dp, vertical = 18.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(Modifier.weight(1f)) {
+                Text(
+                    "DRYFT",
+                    style = MaterialTheme.typography.labelMedium.copy(fontFamily = SpaceGroteskFamily, letterSpacing = 3.sp, fontWeight = FontWeight.Bold),
+                    color = chrome.copy(alpha = 0.8f),
+                )
+                if (card.kind == StoryKind.STAT) {
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        "share this",
+                        style = MaterialTheme.typography.labelLarge.copy(fontFamily = SpaceGroteskFamily),
+                        color = chrome,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(chrome.copy(alpha = 0.14f))
+                            .clickable {
+                                scope.launch {
+                                    val bmp = shareLayer.toImageBitmap()
+                                    shareStatementImage(ctx, bmp, (card.shareLine.ifEmpty { "${card.figure} — ${card.line}" }) + "\nMy day, tracked with Dryft.")
+                                }
+                            }
+                            .padding(horizontal = 16.dp, vertical = 9.dp),
+                    )
+                } else {
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        "skip to the statement ›",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = chrome.copy(alpha = 0.6f),
+                        modifier = Modifier.clip(RoundedCornerShape(10.dp)).clickable(onClick = onFinish).padding(vertical = 4.dp),
+                    )
+                }
+            }
+            // The floating, transparent, singular continue circle (founder).
+            Box(
+                Modifier
+                    .size(64.dp)
+                    .clip(androidx.compose.foundation.shape.CircleShape)
+                    .background(chrome.copy(alpha = 0.10f))
+                    .border(1.5.dp, chrome.copy(alpha = 0.5f), androidx.compose.foundation.shape.CircleShape)
+                    .clickable { go(index + 1) },
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    if (index == cards.lastIndex) "✓" else "→",
+                    style = MaterialTheme.typography.headlineSmall,
+                    color = chrome,
+                )
+            }
+        }
+    }
+}
+
+/** One full-screen story card: kicker, an app badge, a huge auto-sized figure, the wit, a ghost echo. */
+@Composable
+private fun StoryCardBody(card: StoryCard) {
+    Box(Modifier.fillMaxSize().background(card.bg).padding(28.dp)) {
+        // Ghost echo of the figure (STAT only), huge and tone-on-tone, behind everything.
+        if (card.kind == StoryKind.STAT) {
+            GhostFigure(
+                card.figure,
+                maxSize = 150.sp,
+                color = card.ink.copy(alpha = 0.07f),
+                align = TextAlign.End,
+                modifier = Modifier.align(Alignment.BottomEnd).fillMaxWidth().padding(bottom = 96.dp),
+            )
+        }
+        Column(
+            Modifier.align(if (card.kind == StoryKind.STAT) Alignment.CenterStart else Alignment.CenterStart),
+            verticalArrangement = Arrangement.spacedBy(if (card.kind == StoryKind.COVER) 20.dp else 16.dp),
+        ) {
+            if (card.kind == StoryKind.COVER) StampBadge("SEALED", pressed = true)
+            Text(
+                card.kicker,
+                style = MaterialTheme.typography.labelMedium.copy(letterSpacing = 1.sp),
+                color = card.ink.copy(alpha = 0.65f),
+            )
+            when (card.kind) {
+                StoryKind.STAT -> {
+                    if (card.icon != null) {
+                        Image(card.icon, null, Modifier.size(52.dp).clip(RoundedCornerShape(15.dp)))
+                    }
+                    GhostFigure(card.figure, maxSize = 96.sp, color = card.ink, align = TextAlign.Start, modifier = Modifier.fillMaxWidth())
+                    Text(
+                        card.line,
+                        style = MaterialTheme.typography.headlineSmall.copy(fontFamily = SpaceGroteskFamily, fontSize = 23.sp, lineHeight = 30.sp),
+                        color = card.ink.copy(alpha = 0.92f),
+                    )
+                }
+                else -> {
+                    Text(
+                        card.figure,
+                        style = MaterialTheme.typography.displayMedium.copy(fontFamily = SpaceGroteskFamily, fontWeight = FontWeight.Bold, lineHeight = 46.sp),
+                        color = card.ink,
+                    )
+                    Text(
+                        card.line,
+                        style = MaterialTheme.typography.titleMedium.copy(fontFamily = SpaceGroteskFamily),
+                        color = card.ink.copy(alpha = 0.7f),
+                    )
+                }
+            }
+        }
+    }
+}
+
 /** One share-worthy fact, styled to be screenshotted or sent. */
 private data class ShareFactUi(val label: String, val figure: String, val line: String, val color: Color)
 
@@ -1793,24 +2047,30 @@ private fun TeaserRow(isFirstDay: Boolean, minuteOfDay: Int, armed: Boolean, sea
     }
 }
 
-/** The statement's exit, top: quiet, always visible first — you can leave the story any time. */
+/** The statement scroll's top bar: leave to the day (left) + replay the full-screen story (right). */
 @Composable
-private fun ExitStatementRow(onExit: () -> Unit) {
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
-            .clickable(onClick = onExit)
-            .padding(vertical = 8.dp, horizontal = 4.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text("‹", style = MaterialTheme.typography.titleLarge, color = DryftColors.TextMedium)
-        Text(
-            "back to the day",
-            style = MaterialTheme.typography.labelLarge,
-            color = DryftColors.TextMedium,
-            modifier = Modifier.padding(start = 8.dp),
-        )
+private fun StatementTopBar(onExit: () -> Unit, onReplay: () -> Unit) {
+    val accent = LocalCircadianAccent.current
+    Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(
+            Modifier.clip(RoundedCornerShape(12.dp)).clickable(onClick = onExit).padding(vertical = 6.dp, horizontal = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text("‹", style = MaterialTheme.typography.titleLarge, color = DryftColors.TextMedium)
+            Text("back to the day", style = MaterialTheme.typography.labelLarge, color = DryftColors.TextMedium, modifier = Modifier.padding(start = 6.dp))
+        }
+        Spacer(Modifier.weight(1f))
+        Row(
+            Modifier
+                .clip(RoundedCornerShape(50))
+                .background(accent.copy(alpha = 0.14f))
+                .clickable(onClick = onReplay)
+                .padding(horizontal = 14.dp, vertical = 7.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text("↺", style = MaterialTheme.typography.titleMedium, color = accent)
+            Text("Replay", style = MaterialTheme.typography.labelLarge.copy(fontFamily = SpaceGroteskFamily), color = accent, modifier = Modifier.padding(start = 6.dp))
+        }
     }
 }
 
