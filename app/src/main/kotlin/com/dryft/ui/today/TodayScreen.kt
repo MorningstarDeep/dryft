@@ -1352,14 +1352,6 @@ private fun StatementStory(content: TodayContent, topApp: Holding?, onFinish: ()
             }
             Spacer(Modifier.height(10.dp))
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                if (index > 0) {
-                    Text(
-                        "‹ back",
-                        style = MaterialTheme.typography.labelLarge,
-                        color = chrome.copy(alpha = 0.75f),
-                        modifier = Modifier.clip(RoundedCornerShape(10.dp)).clickable { go(index - 1) }.padding(horizontal = 8.dp, vertical = 4.dp),
-                    )
-                }
                 Spacer(Modifier.weight(1f))
                 Text(
                     "✕",
@@ -1370,72 +1362,45 @@ private fun StatementStory(content: TodayContent, topApp: Holding?, onFinish: ()
             }
         }
 
-        // Bottom: DRYFT + share (left) · skip (center) · the floating continue circle (right).
-        Row(
-            Modifier.align(Alignment.BottomCenter).fillMaxWidth().navigationBarsPadding().padding(horizontal = 20.dp, vertical = 18.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Column(Modifier.weight(1f)) {
-                Text(
-                    "DRYFT",
-                    style = MaterialTheme.typography.labelMedium.copy(fontFamily = SpaceGroteskFamily, letterSpacing = 3.sp, fontWeight = FontWeight.Bold),
-                    color = chrome.copy(alpha = 0.8f),
-                )
-                if (card.kind == StoryKind.STAT) {
-                    Spacer(Modifier.height(8.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+        // Bottom: just the share actions, lifted well clear of the card's baked-in DRYFT branding.
+        // (Navigation is by tapping left/right; DRYFT + tagline live inside the captured card itself.)
+        Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().navigationBarsPadding().padding(start = 20.dp, end = 20.dp, bottom = 58.dp)) {
+            if (card.kind == StoryKind.STAT) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        "share",
+                        style = MaterialTheme.typography.labelLarge.copy(fontFamily = SpaceGroteskFamily),
+                        color = chrome,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(chrome.copy(alpha = 0.14f))
+                            .clickable {
+                                scope.launch {
+                                    val bmp = shareLayer.toImageBitmap()
+                                    shareStatementImage(ctx, bmp, (card.shareLine.ifEmpty { "${card.figure} — ${card.line}" }) + "\nMy day, tracked with Dryft.")
+                                }
+                            }
+                            .padding(horizontal = 16.dp, vertical = 9.dp),
+                    )
+                    if (remember { instagramInstalled(ctx) }) {
                         Text(
-                            "share",
+                            "Instagram Story",
                             style = MaterialTheme.typography.labelLarge.copy(fontFamily = SpaceGroteskFamily),
-                            color = chrome,
+                            color = card.bg,
                             modifier = Modifier
                                 .clip(RoundedCornerShape(12.dp))
-                                .background(chrome.copy(alpha = 0.14f))
-                                .clickable {
-                                    scope.launch {
-                                        val bmp = shareLayer.toImageBitmap()
-                                        shareStatementImage(ctx, bmp, (card.shareLine.ifEmpty { "${card.figure} — ${card.line}" }) + "\nMy day, tracked with Dryft.")
-                                    }
-                                }
+                                .background(chrome.copy(alpha = 0.92f))
+                                .clickable { scope.launch { shareToInstagramStory(ctx, shareLayer.toImageBitmap()) } }
                                 .padding(horizontal = 16.dp, vertical = 9.dp),
                         )
-                        if (remember { instagramInstalled(ctx) }) {
-                            Text(
-                                "Instagram Story",
-                                style = MaterialTheme.typography.labelLarge.copy(fontFamily = SpaceGroteskFamily),
-                                color = card.bg,
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(12.dp))
-                                    .background(chrome.copy(alpha = 0.92f))
-                                    .clickable { scope.launch { shareToInstagramStory(ctx, shareLayer.toImageBitmap()) } }
-                                    .padding(horizontal = 16.dp, vertical = 9.dp),
-                            )
-                        }
                     }
-                } else {
-                    Spacer(Modifier.height(8.dp))
-                    Text(
-                        "skip to the statement ›",
-                        style = MaterialTheme.typography.labelLarge,
-                        color = chrome.copy(alpha = 0.6f),
-                        modifier = Modifier.clip(RoundedCornerShape(10.dp)).clickable(onClick = onFinish).padding(vertical = 4.dp),
-                    )
                 }
-            }
-            // The floating, transparent, singular continue circle (founder).
-            Box(
-                Modifier
-                    .size(64.dp)
-                    .clip(androidx.compose.foundation.shape.CircleShape)
-                    .background(chrome.copy(alpha = 0.10f))
-                    .border(1.5.dp, chrome.copy(alpha = 0.5f), androidx.compose.foundation.shape.CircleShape)
-                    .clickable { go(index + 1) },
-                contentAlignment = Alignment.Center,
-            ) {
+            } else {
                 Text(
-                    if (index == cards.lastIndex) "✓" else "→",
-                    style = MaterialTheme.typography.headlineSmall,
-                    color = chrome,
+                    "skip to the statement ›",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = chrome.copy(alpha = 0.6f),
+                    modifier = Modifier.clip(RoundedCornerShape(10.dp)).clickable(onClick = onFinish).padding(vertical = 4.dp),
                 )
             }
         }
@@ -1540,7 +1505,7 @@ private fun StoryCardBody(card: StoryCard, phase: Float) {
         }
         // Branding baked INTO the captured card, so a shared image reads as "my phone usage, from Dryft".
         if (card.kind == StoryKind.STAT) {
-            Row(Modifier.align(Alignment.BottomStart), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.align(Alignment.BottomStart).navigationBarsPadding(), verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     "DRYFT",
                     style = MaterialTheme.typography.labelMedium.copy(fontFamily = SpaceGroteskFamily, letterSpacing = 2.5.sp, fontWeight = FontWeight.Bold),
