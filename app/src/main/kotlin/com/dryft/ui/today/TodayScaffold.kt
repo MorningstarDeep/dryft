@@ -2,8 +2,12 @@ package com.dryft.ui.today
 
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -34,6 +38,8 @@ fun TodayScaffold(
     val minuteOfDay by vm.minuteOfDay.collectAsStateWithLifecycle()
     val sealedToday by vm.sealedToday.collectAsStateWithLifecycle()
     val storyPlaying by vm.storyPlaying.collectAsStateWithLifecycle()
+    val sealMinute by vm.sealMinute.collectAsStateWithLifecycle()
+    val smallHours by vm.smallHours.collectAsStateWithLifecycle()
     // Time left in the day — a calm, non-ticking figure, recomputed when content/greeting change (open/refresh).
     val remaining = vm.remainingSecondsNow(content.dayStartMs, content.loaded)
     val ctx = LocalContext.current
@@ -47,12 +53,36 @@ fun TodayScaffold(
         onPauseOrDispose { }
     }
 
+    // Small hours (00:00–04:00): the day just lived is still "today" — show yesterday's sealed statement
+    // until 4 AM (or until the user taps "back to the day"). ADR-0013 tail.
+    val yesterday by vm.yesterdayContent.collectAsStateWithLifecycle()
+    var seeToday by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(smallHours) { if (smallHours) vm.healYesterday() }
+    if (smallHours && !seeToday && yesterday.loaded) {
+        val ygreeting = remember(yesterday.userName) {
+            "Last night, signed and filed" + if (yesterday.userName.isBlank()) "" else ", ${yesterday.userName.trim()}"
+        }
+        TodayScreen(
+            content = yesterday,
+            remaining = 0,
+            greeting = ygreeting,
+            mode = TodayMode.NIGHT,
+            minuteOfDay = 0,
+            onSealDone = {},
+            onExitStatement = { seeToday = true }, // "back to the day" → drop into today's live view
+            onOpenProfile = onOpenProfile,
+            onGrant = {},
+        )
+        return
+    }
+
     TodayScreen(
         content = content,
         remaining = remaining,
         greeting = greeting,
         mode = mode,
         minuteOfDay = minuteOfDay,
+        sealMinute = sealMinute,
         onSealDone = vm::sealDone,
         onOpenSeal = vm::openSeal,
         onOpenYesterday = onOpenYesterday,

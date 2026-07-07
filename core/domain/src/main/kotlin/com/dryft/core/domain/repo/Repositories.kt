@@ -24,6 +24,10 @@ interface SettingsRepository {
     /** Day-start (ms) of the last day whose seal ritual has played — the nightly reveal fires once. */
     val lastSealDay: Flow<Long>
     suspend fun setLastSealDay(dayStartMs: Long)
+
+    /** Minute-of-day the statement seals / the reveal is offered (user-chosen; default 23:00 = 1380). */
+    val sealMinute: Flow<Int>
+    suspend fun setSealMinute(minute: Int)
 }
 
 interface LedgerRepository {

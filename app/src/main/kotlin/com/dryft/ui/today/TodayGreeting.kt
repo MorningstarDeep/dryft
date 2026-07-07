@@ -107,16 +107,30 @@ internal fun nightGreeting(name: String): String {
     return pool.random()
 }
 
+/** The reveal hour, casual ("11", "10", "12") — for in-line mentions. */
+internal fun revealHourLabel(minute: Int): String = (if ((minute / 60) % 12 == 0) 12 else (minute / 60) % 12).toString()
+
+/** The reveal time, full ("11 PM", "10:30 PM", "12 AM") — for labels/badges. */
+internal fun revealClockLabel(minute: Int): String {
+    val h = minute / 60; val m = minute % 60
+    val h12 = if (h % 12 == 0) 12 else h % 12
+    val ap = if (h < 12) "AM" else "PM"
+    return if (m == 0) "$h12 $ap" else "%d:%02d %s".format(h12, m, ap)
+}
+
 /** The daytime teaser line under the unpressed stamp (rotates per open). */
-internal fun teaserLine(isFirstDay: Boolean, minuteOfDay: Int): String = when {
-    isFirstDay -> "Your first statement arrives tonight at 11."
-    minuteOfDay >= 21 * 60 -> "Nearly closing time. The story's almost typeset."
-    else -> listOf(
-        "The full story of today is still being written.",
-        "Your statement's being prepared. The ink's wet.",
-        "Chapters, patterns, the verdict — all of it, at 11.",
-        "The accountant's still at the desk. Come back at 11.",
-    ).random()
+internal fun teaserLine(isFirstDay: Boolean, minuteOfDay: Int, sealMinute: Int): String {
+    val at = revealHourLabel(sealMinute)
+    return when {
+        isFirstDay -> "Your first statement arrives tonight at $at."
+        minuteOfDay >= sealMinute - 120 -> "Nearly closing time. The story's almost typeset."
+        else -> listOf(
+            "The full story of today is still being written.",
+            "Your statement's being prepared. The ink's wet.",
+            "Chapters, patterns, the verdict — all of it, at $at.",
+            "The accountant's still at the desk. Come back at $at.",
+        ).random()
+    }
 }
 
 /**

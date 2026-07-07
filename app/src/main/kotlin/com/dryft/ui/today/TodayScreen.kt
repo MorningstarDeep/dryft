@@ -105,6 +105,7 @@ fun TodayScreen(
     greeting: String,
     mode: TodayMode,
     minuteOfDay: Int,
+    sealMinute: Int = TodayViewModel.SEAL_MINUTE,
     onSealDone: () -> Unit,
     onOpenSeal: () -> Unit = {},
     onOpenYesterday: () -> Unit = {},
@@ -190,6 +191,14 @@ fun TodayScreen(
             // DAY MODE — the teller window (seal design §2): balance, the top cards, the raw receipts,
             // and the hook to 11 PM. The story itself works nights.
             item { Reveal("hero") { HeroCard(content, remaining, heroMotif) } }
+            // When the statement is REVEALED (armed) but not yet read, surface its access card right under
+            // the hero so it's impossible to miss; once read (sealed) it drops back to the bottom (founder).
+            val statementReady = minuteOfDay >= sealMinute && !sealedToday
+            if (statementReady) {
+                item(key = "teaser-top") {
+                    TeaserRow(content.isFirstDay, minuteOfDay, sealMinute, armed = true, sealed = false, onOpenSeal)
+                }
+            }
             if (topApp != null) item { Reveal("top") { TopAppCard(topApp, content.spentSeconds) } }
             if (leastApp != null) item { Reveal("least") { LeastAppCard(leastApp) } }
             item { Reveal("offphone") { OffPhoneCard(sleep, offline) } }
@@ -205,14 +214,19 @@ fun TodayScreen(
                     onToggle = { showAllTxns = true },
                 )
             }
-            item {
-                TeaserRow(
-                    isFirstDay = content.isFirstDay,
-                    minuteOfDay = minuteOfDay,
-                    armed = minuteOfDay >= TodayViewModel.SEAL_MINUTE,
-                    sealed = sealedToday,
-                    onOpenSeal = onOpenSeal,
-                )
+            // The teaser lives at the bottom during the day and after it's been read; only when it's
+            // freshly ready (armed, unread) does it jump up under the hero (see "teaser-top" above).
+            if (!statementReady) {
+                item {
+                    TeaserRow(
+                        isFirstDay = content.isFirstDay,
+                        minuteOfDay = minuteOfDay,
+                        sealMinute = sealMinute,
+                        armed = minuteOfDay >= sealMinute,
+                        sealed = sealedToday,
+                        onOpenSeal = onOpenSeal,
+                    )
+                }
             }
             if (!content.isFirstDay) item { YesterdayRow(onOpenYesterday) }
         } else {
@@ -2240,25 +2254,25 @@ private fun StampBadge(
  * surface, the unpressed wax stamp, a ghost "11" bleeding off the edge: something is clearly waiting.
  */
 @Composable
-private fun TeaserRow(isFirstDay: Boolean, minuteOfDay: Int, armed: Boolean, sealed: Boolean = false, onOpenSeal: () -> Unit) {
+private fun TeaserRow(isFirstDay: Boolean, minuteOfDay: Int, sealMinute: Int, armed: Boolean, sealed: Boolean = false, onOpenSeal: () -> Unit) {
     val line = when {
         sealed -> "sealed for the night — tap to read it again"
         armed -> "tap to seal the day and read it"
-        else -> remember(minuteOfDay >= 21 * 60) { teaserLine(isFirstDay, minuteOfDay) }
+        else -> remember(minuteOfDay >= sealMinute - 120) { teaserLine(isFirstDay, minuteOfDay, sealMinute) }
     }
     val label = when {
         sealed -> "THE DAY'S STATEMENT"
         armed -> "THE STATEMENT IS READY"
-        minuteOfDay >= 22 * 60 + 45 -> "SEALS IN ${TodayViewModel.SEAL_MINUTE - minuteOfDay}M — LAST ENTRIES POSTING"
-        minuteOfDay >= 21 * 60 -> {
-            val left = TodayViewModel.SEAL_MINUTE - minuteOfDay
+        minuteOfDay >= sealMinute - 15 -> "SEALS IN ${sealMinute - minuteOfDay}M — LAST ENTRIES POSTING"
+        minuteOfDay >= sealMinute - 120 -> {
+            val left = sealMinute - minuteOfDay
             "SEALS IN ${left / 60}H ${left % 60}M"
         }
-        else -> "THE DAY'S STATEMENT · TONIGHT AT 11"
+        else -> "THE DAY'S STATEMENT · TONIGHT AT ${revealClockLabel(sealMinute)}"
     }
-    // The teaser wears TONIGHT's colour. Before 11: a rich deep violet. At 11 it LIGHTS UP — the full
-    // bright anchor, and the tap (never the clock) opens the statement.
-    val nightViolet = Color(CircadianAccent.accentAt(TodayViewModel.SEAL_MINUTE).toInt())
+    // The teaser wears TONIGHT's colour. Before the reveal: a rich deep violet. At reveal it LIGHTS UP —
+    // the full bright anchor, and the tap (never the clock) opens the statement.
+    val nightViolet = Color(CircadianAccent.accentAt(sealMinute).toInt())
     val cardColor = if (armed) nightViolet else lerp(nightViolet, DryftColors.Base, 0.45f)
     val shape = RoundedCornerShape(22.dp)
     Box(
@@ -2269,10 +2283,10 @@ private fun TeaserRow(isFirstDay: Boolean, minuteOfDay: Int, armed: Boolean, sea
             .border(1.dp, Color.White.copy(alpha = if (armed) 0.28f else 0.10f), shape)
             .then(if (armed) Modifier.clickable(onClick = onOpenSeal) else Modifier),
     ) {
-        // The ghost 11 — oversized, whispering what's coming; fully inside the card.
+        // The ghost reveal-hour — oversized, whispering what's coming; fully inside the card.
         val ink = if (armed) Color(0xFF0C0D12) else DryftColors.TextHigh
         Text(
-            "11",
+            revealHourLabel(sealMinute),
             style = MaterialTheme.typography.displayLarge.copy(fontWeight = FontWeight.SemiBold, fontSize = 100.sp),
             color = ink.copy(alpha = 0.10f),
             modifier = Modifier.align(Alignment.CenterEnd).padding(end = 10.dp),
@@ -2281,7 +2295,7 @@ private fun TeaserRow(isFirstDay: Boolean, minuteOfDay: Int, armed: Boolean, sea
             Modifier.padding(horizontal = 18.dp, vertical = 18.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            StampBadge(if (armed) "SEAL" else "11 PM", pressed = armed, color = ink)
+            StampBadge(if (armed) "SEAL" else revealClockLabel(sealMinute), pressed = armed, color = ink)
             Column(Modifier.padding(start = 14.dp)) {
                 Text(label, style = MaterialTheme.typography.labelMedium, color = ink.copy(alpha = 0.85f))
                 Spacer(Modifier.height(3.dp))

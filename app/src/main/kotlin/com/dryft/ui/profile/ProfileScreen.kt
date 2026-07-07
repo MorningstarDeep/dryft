@@ -1,15 +1,20 @@
 package com.dryft.ui.profile
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.draw.clip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
@@ -44,8 +49,15 @@ class ProfileViewModel @Inject constructor(
     val userName: StateFlow<String> =
         settings.userName.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), "")
 
+    val sealMinute: StateFlow<Int> =
+        settings.sealMinute.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), 23 * 60)
+
     fun setName(name: String) {
         viewModelScope.launch { settings.setUserName(name) }
+    }
+
+    fun setSealMinute(minute: Int) {
+        viewModelScope.launch { settings.setSealMinute(minute) }
     }
 }
 
@@ -64,6 +76,7 @@ fun ProfileScreen(
 ) {
     val sleep by vm.sleepWindow.collectAsStateWithLifecycle()
     val userName by vm.userName.collectAsStateWithLifecycle()
+    val sealMinute by vm.sealMinute.collectAsStateWithLifecycle()
     Column(
         Modifier
             .fillMaxSize()
@@ -102,6 +115,9 @@ fun ProfileScreen(
         ToggleRow("Reduce transparency", "Glass becomes an opaque surface.", prefs.reduceTransparency) { prefs.reduceTransparency = it }
         ToggleRow("Static accent", "Freeze the circadian glow to the indigo anchor.", prefs.staticAccent) { prefs.staticAccent = it }
 
+        SectionLabel("Statement")
+        RevealTimeRow(sealMinute, vm::setSealMinute)
+
         SectionLabel("Tracking")
         ValueRow("Sleep window", sleep?.let { "${hhmm(it.startMinute)} – ${hhmm(it.endMinute)}" } ?: "…")
 
@@ -135,6 +151,32 @@ private fun ToggleRow(title: String, subtitle: String, checked: Boolean, onCheck
             Text(subtitle, style = MaterialTheme.typography.bodySmall, color = DryftColors.TextMedium)
         }
         Switch(checked = checked, onCheckedChange = onCheckedChange)
+    }
+}
+
+/** The reveal-time chooser — pick when the day seals into the statement (evening hours only). */
+@Composable
+private fun RevealTimeRow(current: Int, onPick: (Int) -> Unit) {
+    val options = listOf(20 * 60 to "8 PM", 21 * 60 to "9 PM", 22 * 60 to "10 PM", 23 * 60 to "11 PM")
+    Column(Modifier.fillMaxWidth().padding(vertical = 10.dp)) {
+        Text("Reveal time", style = MaterialTheme.typography.bodyLarge, color = DryftColors.TextHigh)
+        Text("When the day seals into your statement.", style = MaterialTheme.typography.bodySmall, color = DryftColors.TextMedium)
+        Spacer(Modifier.height(10.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            options.forEach { (min, label) ->
+                val selected = min == current
+                Text(
+                    label,
+                    style = MaterialTheme.typography.labelLarge,
+                    color = if (selected) DryftColors.Base else DryftColors.TextMedium,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(if (selected) DryftColors.TextHigh else DryftColors.Card)
+                        .clickable { onPick(min) }
+                        .padding(horizontal = 16.dp, vertical = 9.dp),
+                )
+            }
+        }
     }
 }
 

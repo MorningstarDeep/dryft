@@ -367,12 +367,12 @@ class TodayViewModel @Inject constructor(
     private val sealFlags =
         combine(preview, previewSealed, sealRequested, statementOpen) { p, ps, r, o -> SealFlags(p, ps, r, o) }
 
-    /** Day = lean live view (teaser arms at 23:00) · Sealing = ritual (tap-invited) · Night = the statement. */
+    /** Day = lean live view (teaser arms at the reveal minute) · Sealing = ritual (tap-invited) · Night = statement. */
     val mode: StateFlow<TodayMode> =
-        combine(content, settings.lastSealDay, minuteOfDay, sealFlags) { c, sealDay, minute, f ->
+        combine(content, settings.lastSealDay, minuteOfDay, sealFlags, settings.sealMinute) { c, sealDay, minute, f, sealMin ->
             when {
                 f.preview -> if (f.previewSealed) TodayMode.NIGHT else TodayMode.SEALING
-                minute < SEAL_MINUTE -> TodayMode.DAY
+                minute < sealMin -> TodayMode.DAY
                 else -> {
                     val dayStart = if (c.loaded) c.dayStartMs else localDayStartMs(clock.nowMs())
                     when {
@@ -383,6 +383,16 @@ class TodayViewModel @Inject constructor(
                 }
             }
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), TodayMode.DAY)
+
+    /** The small-hours window (00:00–04:00): the day the user just lived is still "today", so the Today tab
+     *  shows yesterday's sealed statement rather than a near-empty fresh day. Dev preview overrides it. */
+    val smallHours: StateFlow<Boolean> =
+        combine(minuteOfDay, preview) { m, p -> !p && m < SMALL_HOURS_END }
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
+
+    /** The user-chosen reveal minute (drives the teaser copy + the day→night flip). */
+    val sealMinute: StateFlow<Int> =
+        settings.sealMinute.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SEAL_MINUTE)
 
     /** The ritual finished (or was skipped). Real seal persists; a preview seal only lasts the session. */
     fun sealDone() {
@@ -470,8 +480,12 @@ class TodayViewModel @Inject constructor(
     }
 
     companion object {
-        /** Reveal time — 23:00 local (design seal §5.1; user-settable later). */
+        /** Default reveal time — 23:00 local (design seal §5.1). Now user-settable via SettingsRepository. */
         const val SEAL_MINUTE = 23 * 60
+
+        /** Before this minute (04:00), the just-lived day is still "today" — the small-hours window shows
+         *  yesterday's sealed statement instead of a near-empty fresh day (ADR-0013 tail). */
+        const val SMALL_HOURS_END = 4 * 60
     }
 
     private var lastGreeting: String? = null

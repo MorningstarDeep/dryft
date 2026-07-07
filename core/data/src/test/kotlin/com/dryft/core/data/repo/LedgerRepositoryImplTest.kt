@@ -28,6 +28,8 @@ class LedgerRepositoryImplTest {
         override suspend fun setUserName(name: String) {}
         override val lastSealDay = flowOf(0L)
         override suspend fun setLastSealDay(dayStartMs: Long) {}
+        override val sealMinute = flowOf(23 * 60)
+        override suspend fun setSealMinute(minute: Int) {}
     }
 
     private class FakeStore : LedgerStore {

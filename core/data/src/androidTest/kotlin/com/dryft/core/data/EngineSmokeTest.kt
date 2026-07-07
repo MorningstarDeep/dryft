@@ -33,6 +33,12 @@ class EngineSmokeTest {
         val settings = object : SettingsRepository {
             override val sleepWindow = flowOf(SleepWindow(1380, 420))
             override suspend fun setSleepWindow(w: SleepWindow) {}
+            override val userName = flowOf("")
+            override suspend fun setUserName(name: String) {}
+            override val lastSealDay = flowOf(0L)
+            override suspend fun setLastSealDay(dayStartMs: Long) {}
+            override val sealMinute = flowOf(23 * 60)
+            override suspend fun setSealMinute(minute: Int) {}
         }
         val repo = LedgerRepositoryImpl(
             source = AndroidUsageEventSource(ctx),

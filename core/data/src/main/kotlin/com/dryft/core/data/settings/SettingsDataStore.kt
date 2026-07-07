@@ -39,4 +39,13 @@ class SettingsDataStore @Inject constructor(
     override suspend fun setLastSealDay(dayStartMs: Long) {
         ds.edit { it[sealDay] = dayStartMs }
     }
+
+    private val seal = intPreferencesKey("seal_minute")
+
+    // Default 23:00 (1380) — the reveal-time the founder locked before it became configurable.
+    override val sealMinute = ds.data.map { it[seal] ?: 23 * 60 }
+
+    override suspend fun setSealMinute(minute: Int) {
+        ds.edit { it[seal] = minute }
+    }
 }
