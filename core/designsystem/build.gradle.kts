@@ -4,7 +4,7 @@ plugins {
 }
 
 android {
-    namespace = "com.dryft.core.designsystem"
+    namespace = "com.dusk.core.designsystem"
     compileSdk = 37
 
     defaultConfig {

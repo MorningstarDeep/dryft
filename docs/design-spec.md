@@ -1,4 +1,4 @@
-# DRYFT — Design Spec
+# DUSK — Design Spec
 ### Version 0.1 (in progress) · June 29, 2026
 
 Companion to `product-spec.md` (the product/logic single-source). This is the **design single-source** — visual direction, IA, design system, screens. Every subjective design choice here is made research-first (see the rule in project memory).
@@ -13,7 +13,7 @@ Companion to `product-spec.md` (the product/logic single-source). This is the **
 4. **Minimalism is functional.** Daily screens reduce cognitive load; no chart-clutter on the home screen.
 5. **Data as identity.** Reveals/wraps frame stats as "who you are," story-format, few highlights, built for screenshots. *(Spotify Wrapped.)*
 6. **Progressive disclosure.** One choice at a time; drill down on demand. *(Robinhood/Groww.)*
-7. **North star — installed for the feel, and it never drops a frame.** Dryft aims for a pinnacle where people would keep the app for its *aesthetic, motion, and philosophy* even apart from tracking — **and** god-speed: heavy beauty that holds **120fps / P99 < 8ms**. The bar: **make an Android phone feel like the latest iPhone** — instant, zero-lag, buttery. Design quality and performance are **co-equal, non-negotiable** (see §11). "Fast and best," never one at the other's expense.
+7. **North star — installed for the feel, and it never drops a frame.** Dusk aims for a pinnacle where people would keep the app for its *aesthetic, motion, and philosophy* even apart from tracking — **and** god-speed: heavy beauty that holds **120fps / P99 < 8ms**. The bar: **make an Android phone feel like the latest iPhone** — instant, zero-lag, buttery. Design quality and performance are **co-equal, non-negotiable** (see §11). "Fast and best," never one at the other's expense.
 8. **Frugal by default — beauty that respects the battery.** A continuously-glowing app must be a *good battery citizen* or it defeats itself. The 120fps is spent **only on brief interactions**; the ambient layer is deliberately **low-rate** and **pauses when unseen**; power-save / low battery degrades gracefully to static + opaque. Frugality is a **locked constraint**, not an afterthought (see §11). *(Background tracking is already battery-light — ADR-0009: no persistent service.)*
 
 ---
@@ -65,7 +65,7 @@ Calm/dark register on the time-reactive canvas. Default landing.
 >
 > **Revised 2026-07-04 — the seal is BUILT (ADR-0013; detail in `docs/design-direction-2026-07-today-story.md` + `docs/design-direction-2026-07-seal.md`):** Today now has **two registers**: a lean **day mode** (hero, top cards, transactions, and a gold "TONIGHT AT 11" teaser) and, after the **23:00 seal ritual** (rule-off → hero drains → gold stamp + haptic), the **night statement** — the full narrated day-story (acts, chapters in their own hour's colours, full-bleed circadian act plates with ghost-numeral parallax, the most-used "headliner" held for Act IV, self-aware closer). Statement lifecycle: late entries post until midnight; after 00:00 it becomes yesterday's statement (available ~24h) and the teaser returns. Weekly/monthly wraps (P6) = Story tab, **Spotify-style full-screen card-by-card pager** + a home entry point; the nightly statement itself stays a scroll.
 >
-> **Revised again 2026-07-02 (founder direction):** the **hero card is a solid, richly colored surface** — a deep tone of the live circadian accent (deepened for lighter hues so off-white ink holds ≥4.5:1 across the cycle) — **no glow on it**; it simply **shifts hue slowly** as the accent drifts through the day. (A drifting in-card glow was tried and removed at the founder's request: solid reads richer/cleaner.) Top bar = a subtle **"Dryft" wordmark** (left) + avatar (right). The greeting is **personalized** with a local, user-set name (Profile → "Your name"; empty ⇒ witty no-name). Four day cards carry a matching subtle accent glow. **Flash fix:** the per-second countdown is a **separate stream** so only the odometer recomposes (state-hoisting), and **`preferredFrameRate` was removed** (see §11 note).
+> **Revised again 2026-07-02 (founder direction):** the **hero card is a solid, richly colored surface** — a deep tone of the live circadian accent (deepened for lighter hues so off-white ink holds ≥4.5:1 across the cycle) — **no glow on it**; it simply **shifts hue slowly** as the accent drifts through the day. (A drifting in-card glow was tried and removed at the founder's request: solid reads richer/cleaner.) Top bar = a subtle **"Dusk" wordmark** (left) + avatar (right). The greeting is **personalized** with a local, user-set name (Profile → "Your name"; empty ⇒ witty no-name). Four day cards carry a matching subtle accent glow. **Flash fix:** the per-second countdown is a **separate stream** so only the odometer recomposes (state-hoisting), and **`preferredFrameRate` was removed** (see §11 note).
 
 ## 5. Material — targeted glassmorphism — LOCKED
 
@@ -129,7 +129,7 @@ Direction set; details (exact wrap card sequence, heatmap metric/coloring, commu
 - **Glass:** translucent tint of the ramp + blur, with a barrier layer under text.
 - **Text:** high `#ECECF1` · medium `#A6A8B3` · low `#6E707C` (comfort-based contrast; never pure white).
 - **The Rift accent — a circadian, sun-following cycle (the signature):** the accent and the value-glow are ONE engine that drifts through rich colors across the day, looping: **dawn blue → morning yellow → midday → afternoon orange → golden / sky-blue → evening teal → dusk twilight → night indigo → repeat**. **Indigo/twilight is the brand anchor** (logo, static/marketing, default); the in-app *live* accent breathes through the cycle. Drives the live-balance glow, the value-glow canvas, and highlights. Tied to local clock (optionally real sunrise/sunset).
-  - **Guardrails:** transitions slow + seamless (shifts over hours, no jarring jumps); curated palette stays "Dryft" at every phase; every phase holds text/UI contrast ≥ 4.5:1 on the dark base (lighter hues like yellow need care — validate at build); GPU-cheap, infrequent updates; offer a **static-accent option** (reduce-motion/preference).
+  - **Guardrails:** transitions slow + seamless (shifts over hours, no jarring jumps); curated palette stays "Dusk" at every phase; every phase holds text/UI contrast ≥ 4.5:1 on the dark base (lighter hues like yellow need care — validate at build); GPU-cheap, infrequent updates; offer a **static-accent option** (reduce-motion/preference).
 - **Neutral trend:** a single slate/gray for ↑/↓ — never green/red.
 - **Brand-hue tokens:** per-app shade from the app's icon color, desaturated + low-opacity over the glass card. Identity only, never a signal.
 - **No alarm red;** warnings use amber, sparingly.
@@ -177,7 +177,7 @@ Tiering: Free = Today's spend + Lock-screen; Pro = all.
 
 1. **Hook** — "Every day you receive 86,400 Rifts. You've never counted them. Until now." (bold, no logo).
 2. **The reframe** — "You track every rupee you spend. Never your time. Every second's a transaction, every app a merchant, every night a statement — a bank, for your life."
-3. **Permission priming → guided hand-off** — explain WHY + privacy before the system flow ("To show where your time goes, Dryft needs Usage Access. Local-first by default — no account, nothing sold"), then a **guided hand-off** to Settings ▸ Usage access with a **visual of the exact toggle** (it's a clunky multi-step special-access screen, not a runtime prompt) and **return-detection** to continue once granted. Activation make-or-break.
+3. **Permission priming → guided hand-off** — explain WHY + privacy before the system flow ("To show where your time goes, Dusk needs Usage Access. Local-first by default — no account, nothing sold"), then a **guided hand-off** to Settings ▸ Usage access with a **visual of the exact toggle** (it's a clunky multi-step special-access screen, not a runtime prompt) and **return-detection** to continue once granted. Activation make-or-break.
 4. **Community opt-in** — a light, skippable toggle ("Compare anonymously to other users? Only anonymized aggregates ever leave your phone").
 5. **The wait (instant payoff + anticipation)** — the live wallet **already counting down**: "Tracking started. Your first statement arrives tonight at 11 PM." The draining balance is time-to-first-value (<60s); the statement tonight is the open loop that brings them back.
 
@@ -197,7 +197,7 @@ Purposeful, calm, performant. Micro-interactions ≤500ms; ambient effects 30fps
 ### Motion & performance engineering — LOCKED (v1 build)
 The stack that delivers "buttery, flawless, installed-for-the-feel" **and** god-speed (§1 north star). Foundation laid in P2 (UI Foundation), applied by every screen phase.
 
-- **Spring foundation: Material 3 Expressive `MotionScheme`** (`MotionScheme.expressive()` in `DryftTheme`). All motion pulls spring tokens from it → physical, consistent, and **interruptible/retargetable** (tap mid-animation and it redirects, never restarts). This is what feels *alive* vs *timed*.
+- **Spring foundation: Material 3 Expressive `MotionScheme`** (`MotionScheme.expressive()` in `DuskTheme`). All motion pulls spring tokens from it → physical, consistent, and **interruptible/retargetable** (tap mid-animation and it redirects, never restarts). This is what feels *alive* vs *timed*.
 - **Cross-screen: `SharedTransitionLayout` + Navigation-Compose + predictive back.** One shared-transition scope wraps the shell; `sharedElement`/`sharedBounds` morph drill-downs (merchant→sheet, Today→seal, Story card→wrap) with no cut; predictive-back is gesture-scrubbed (default on Android 15+). Navigation-Compose is pulled forward to P2 (was P7) because these need the NavHost path — build-as-needed (ADR-0010).
 - **Choreography principles** (from award/motion-reel work — Awwwards/Framer/Godly/Mobbin — + the classic 12 animation principles), baked into reusable primitives: **staggered entrances**, **spring overshoot + settle** (follow-through), **secondary action** (glow pulses when a transaction posts), **shared-element continuity**, **gesture-scrubbed** motion (predictive back / the seal), subtle **depth/parallax** (glass catching the glow), **haptic-synced** key moments, **number/text reveals** (odometer).
 - **120fps rule (the discipline that keeps beauty cheap):** animate via `graphicsLayer` (alpha/scale/translate) and read animated state in the **draw phase** (`drawBehind`/`drawWithCache`) — never trigger recomposition/layout in an animation loop; no allocation in the loop. Request 120Hz via the Compose 1.9 adaptive-refresh modifier on animating composables.
@@ -229,7 +229,7 @@ A continuously-glowing, glass, 120Hz-capable app must be *frugal* or it frustrat
 Principles (research): **simple + scalable** — must read at ~12px inline (in "5,420 ⟁") and as an app icon; design the glyph to **match the numerals'** weight/width/height so it sits harmoniously beside digits; avoid generic coin/$/arrow clichés — a distinctive **geometric mark**; ship a **responsive system** (wordmark → monogram → glyph/app-icon).
 
 - **The Rift glyph (direction):** a clean geometric mark evoking *drift / a rift in the day / a unit of time* — e.g. a horizon line with a rift, or a delta (Δ = change), tuned to pair with the Inter tabular figures. (The provisional ⟁ from the vision doc is a placeholder.)
-- **Wordmark:** "DRYFT" in the primary type, heavy weight; the glyph as the icon.
+- **Wordmark:** "DUSK" in the primary type, heavy weight; the glyph as the icon.
 - **Color:** dark base + the **indigo/twilight anchor** (the static brand color); the app icon may subtly carry the circadian idea.
 - **Deliverable:** the literal vector mark + icon set is a dedicated identity pass (using the design galleries + tooling), not a markdown artifact.
 

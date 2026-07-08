@@ -1,4 +1,4 @@
-# DRYFT — The Nightly Seal: "Two Registers, One Page"
+# DUSK — The Nightly Seal: "Two Registers, One Page"
 ### 2026-07-04 · Today's day/night split + the 11 PM reveal (Fable) · builds on "The Day, Narrated" (2026-07-04) and "The Living Statement" (2026-07-02)
 
 The founder's brief: **Today runs lean during the day — transactions and the top data cards — and at ~11 PM
@@ -99,7 +99,7 @@ is allowed adjacent color; the *story* is where colored sections must never shar
 ### 2.2 Day-mode order
 
 ```
-  DRYFT                                        ◉
+  DUSK                                        ◉
   Afternoon, Deep. The tab's running.          ← greeting (day pool, as built)
  ┌──────────────────────────────────────────┐
  │ FRIDAY, 4 JUL                            │  ← HERO — vivid frosted accent, live
@@ -214,7 +214,7 @@ The built narrated scroll ("The Day, Narrated") is the content and the order; ni
 register "full-bleed bold typography + gradients." We take **full-bleed and bold typography at full
 strength, and leave gradients out entirely** — the founder's vivid-flat-solids veto is *ahead* of the
 curve (Wrapped 2025's celebrated move was exactly this: reduced palette, flat, tactile — while 2024's
-gradient hyper-color drew the "AI-slop" critique). Flat vivid plates + huge Grotesk + ink is the Dryft
+gradient hyper-color drew the "AI-slop" critique). Flat vivid plates + huge Grotesk + ink is the Dusk
 story register. If a gradient is ever wanted, the only sanctioned form is the Living Statement's duotone
 (accent→deepened-same-accent) on act plates — **default off, founder call**.
 
@@ -244,7 +244,7 @@ Deep. Read it slowly." / "11 o'clock. The accountant's done." / *(post-midnight,
 ### 4.2 The act plates — color-block chapters (new primitive)
 
 The three act Rules upgrade at night to **plates**: full-bleed, flat, vivid solid color blocks — the
-Wrapped chapter card in Dryft's language. Day mode and the plates never coexist, so the Living Statement's
+Wrapped chapter card in Dusk's language. Day mode and the plates never coexist, so the Living Statement's
 one-vivid-surface budget is honored *per register*: by day the hero is the vivid surface; by night the
 hero goes neutral and the plates take the color. Anatomy:
 
@@ -256,7 +256,7 @@ hero goes neutral and the plates take the color. Anatomy:
   - Act II plate → the **first-open hour's** anchor (your day's dawn, whatever hour it was)
   - Act III plate → the **busiest hour's** anchor (the day's peak heat)
   - Act IV plate → the **live night accent** (now — always near the indigo brand anchor at 11 PM, so the
-    statement act is stamped in Dryft's own color every single night: a nightly brand moment, unforced)
+    statement act is stamped in Dusk's own color every single night: a nightly brand moment, unforced)
 - **Ink:** the dark `Ink #0C0D12` (verified ≥4.5:1 on all 24 anchors by the existing `CircadianAccentTest`
   guarantee — same ink the vivid hero uses).
 - **Type:** act title in **Grotesk Bold 44/48, −2%** (the Story Display register entering the app for the

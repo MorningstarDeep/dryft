@@ -2,7 +2,7 @@
 Status: Accepted (2026-07-01)
 
 ## Context
-design-spec §11 **LOCKS** Material 3 Expressive `MotionScheme.expressive()` as the spring foundation — every motion in Dryft pulls interruptible/retargetable spring tokens from it via `MaterialExpressiveTheme` in `DryftTheme`. The P2 plan flagged this as an open spike: "material3 `MotionScheme.expressive()` min version."
+design-spec §11 **LOCKS** Material 3 Expressive `MotionScheme.expressive()` as the spring foundation — every motion in Dusk pulls interruptible/retargetable spring tokens from it via `MaterialExpressiveTheme` in `DuskTheme`. The P2 plan flagged this as an open spike: "material3 `MotionScheme.expressive()` min version."
 
 Executing it exposed the reality: in **material3 1.4.0 (the current stable, mapped by Compose BOM 2026.06.00)**, `MaterialExpressiveTheme`, `MotionScheme`, and `ExperimentalMaterial3ExpressiveApi` are compiled **`internal`** — not callable from app code. The Expressive theme + motion API is *public* only from the **1.5.0-alpha** line (`MotionScheme` graduated to stable in 1.5.0-alpha15; `MaterialExpressiveTheme` promoted in 1.5.0-alpha18). Latest is **1.5.0-alpha22** (2026-06-17), the same month as our BOM.
 
@@ -15,10 +15,10 @@ Executing it exposed the reality: in **material3 1.4.0 (the current stable, mapp
 - The alternative (hand-defining spring tokens to mimic Expressive on stable material3) duplicates a first-party system Google is actively shipping, and would drift from it — more code, less correct, against ponytail + "no obsolete/DIY-what-the-platform-does."
 
 ## Rejected alternatives
-- **Stay on material3 1.4.0 stable, hand-roll `DryftMotion` spring specs** — reproduces internal Google tokens by hand, diverges over time, and still isn't "MotionScheme.expressive()". Rejected: the spec locks the real API; springs are interruptible regardless, but the token source should be first-party.
+- **Stay on material3 1.4.0 stable, hand-roll `DuskMotion` spring specs** — reproduces internal Google tokens by hand, diverges over time, and still isn't "MotionScheme.expressive()". Rejected: the spec locks the real API; springs are interruptible regardless, but the token source should be first-party.
 - **Force compose-ui back to stable 1.11.3 while keeping material3 alpha22** — unsupported: alpha material3 compiles against alpha compose APIs; downgrading UI would break it. Accepting the transitive alpha Compose is the coherent choice.
 
 ## Consequences
 - We track the material3 1.5.0-alpha line **and the transitively-pulled compose-ui 1.12.0-alpha line** until Expressive stabilises (expected material3 1.5.0 stable). Revisit the pins at each phase; once a stable material3 exposes the Expressive API, drop the pin and fold back to BOM-managed stable Compose.
-- alpha API surface may shift between alphas — motion code centralises spring access (`motion/Motion.kt` `DryftMotion`) so a rename touches one file. This session already hit one such rename (`preferredFrameRate`, not `requestedFrameRate`).
+- alpha API surface may shift between alphas — motion code centralises spring access (`motion/Motion.kt` `DuskMotion`) so a rename touches one file. This session already hit one such rename (`preferredFrameRate`, not `requestedFrameRate`).
 - Does not affect ADR-0006 (stack) or ADR-0007 (visual direction); this is a version-sourcing decision for a locked API. Whole-stack alpha risk is the accepted cost of the locked Expressive motion signature in a pre-launch build.

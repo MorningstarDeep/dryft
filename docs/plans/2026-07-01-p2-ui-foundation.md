@@ -24,24 +24,24 @@ settings.gradle.kts                         (+ :core:designsystem, :baselineprof
 gradle/libs.versions.toml                   (+ nav, haze, material3/BOM bump, benchmark, jankstats, profileinstaller)
 
 core/designsystem/                          (Android library, Compose)
-  src/main/kotlin/com/dryft/core/designsystem/
-    theme/Color.kt  theme/Type.kt  theme/Spacing.kt  theme/DryftTheme.kt
+  src/main/kotlin/com/dusk/core/designsystem/
+    theme/Color.kt  theme/Type.kt  theme/Spacing.kt  theme/DuskTheme.kt
     circadian/CircadianAccent.kt            (PURE: argb keyframes + interpolation + WCAG contrast)
     glow/AmbientGlowCanvas.kt               (radial ShaderBrush in drawBehind)
     glass/GlassSurface.kt                   (Haze + barrier + scrim fallback)
     motion/Motion.kt                        (rememberReducedMotion + haptic + spring specs)
     motion/Odometer.kt  motion/PostingRow.kt  motion/Stamp.kt  motion/StaggeredReveal.kt
-    icon/DryftIcon.kt                       (Material Symbols variable-font glyph, animatable FILL/weight)
+    icon/DuskIcon.kt                       (Material Symbols variable-font glyph, animatable FILL/weight)
   src/main/res/font/                        (inter_variable.ttf, material_symbols_rounded.ttf)
   src/test/kotlin/...                       (JVM: CircadianAccent, contrast, odometer math)
 
 core/data/  (+) usage/AppInfoResolver.kt    (PackageManager label+icon, cached)
 
 app/
-  src/main/kotlin/com/dryft/
-    MainActivity.kt                         (hosts DryftApp; was DebugLedgerScreen)
-    ui/DryftApp.kt                          (NavHost in SharedTransitionLayout + predictive back)
-    ui/shell/BottomNav.kt  ui/shell/DryftNavHost.kt
+  src/main/kotlin/com/dusk/
+    MainActivity.kt                         (hosts DuskApp; was DebugLedgerScreen)
+    ui/DuskApp.kt                          (NavHost in SharedTransitionLayout + predictive back)
+    ui/shell/BottomNav.kt  ui/shell/DuskNavHost.kt
     ui/today/TodayScaffold.kt  ui/merchants/MerchantsScaffold.kt  ui/story/StoryScaffold.kt
     ui/profile/ProfileScreen.kt             (settings + links to Debug ledger + Design Gallery)
     ui/gallery/DesignGalleryScreen.kt       (the P2 proof)
@@ -68,14 +68,14 @@ baselineprofile/                            (Macrobenchmark module)
 - [ ] **Step 4:** `app/build.gradle.kts` — add `:core:designsystem`, navigation-compose, haze, jankstats, profileinstaller; enable **Compose strong skipping** (Kotlin 2.x compose compiler default) and reference a `compose_stability.conf` (Task E1).
 - [ ] **Step 5: Build** `:app:assembleDebug` → BUILD SUCCESSFUL (empty module compiles). **Commit** — `chore: designsystem + baselineprofile modules, P2 deps`.
 
-### Task A2: Tokens + `DryftTheme`
-**Files:** `theme/Color.kt`, `theme/Spacing.kt`, `theme/Type.kt`, `theme/DryftTheme.kt`; bundle `inter_variable.ttf`.
+### Task A2: Tokens + `DuskTheme`
+**Files:** `theme/Color.kt`, `theme/Spacing.kt`, `theme/Type.kt`, `theme/DuskTheme.kt`; bundle `inter_variable.ttf`.
 
 - [ ] **Step 1:** `Color.kt` — the surface ramp (`#0D0E12`→`#16181F`→`#1E212B`→`#262A36`), text (`#ECECF1`/`#A6A8B3`/`#6E707C`), neutral-trend slate, amber-warning. Dark `ColorScheme`. (design-spec §8)
 - [ ] **Step 2:** `Spacing.kt` — 8pt scale as a small immutable holder + `CompositionLocal` (`LocalSpacing`).
 - [ ] **Step 3:** `Type.kt` — Inter variable `FontFamily` with **tabular figures** (`FontFeatureSetting("tnum")` / tabular axis); the type scale (Display 48–64 … Caption). No thin weights < 13px.
-- [ ] **Step 4:** `DryftTheme.kt` — wrap `MaterialExpressiveTheme(colorScheme = dark, motionScheme = MotionScheme.expressive(), typography = …)`; provide `LocalSpacing` and a `LocalCircadianAccent` (filled in Milestone B). **This is the single entry point every screen uses.**
-- [ ] **Step 5: Commit** — `feat(designsystem): dark tokens + Inter tabular type + DryftTheme (M3 Expressive springs)`.
+- [ ] **Step 4:** `DuskTheme.kt` — wrap `MaterialExpressiveTheme(colorScheme = dark, motionScheme = MotionScheme.expressive(), typography = …)`; provide `LocalSpacing` and a `LocalCircadianAccent` (filled in Milestone B). **This is the single entry point every screen uses.**
+- [ ] **Step 5: Commit** — `feat(designsystem): dark tokens + Inter tabular type + DuskTheme (M3 Expressive springs)`.
 
 ---
 
@@ -126,12 +126,12 @@ baselineprofile/                            (Macrobenchmark module)
 - [ ] **Step 2:** `StaggeredReveal` (index-delayed entrance for lists/cards), `PostingRow` (slide/fade-in + soft haptic — the "transaction posts" moment; a secondary-action glow pulse hook), `Stamp` (scale-overshoot + haptic — the seal/Day-Type stamp). All spring-based; all collapse to `snap()` + haptic under reduce-motion.
 - [ ] **Step 3: Commit** — `feat(designsystem): staggered reveal + posting + stamp + reduced-motion`.
 
-### Task C4: Iconography — `DryftIcon` (Material Symbols variable)
-**Files:** `icon/DryftIcon.kt`; bundle `material_symbols_rounded.ttf`.
+### Task C4: Iconography — `DuskIcon` (Material Symbols variable)
+**Files:** `icon/DuskIcon.kt`; bundle `material_symbols_rounded.ttf`.
 
-- [ ] **Step 1:** `DryftIcon` renders a Material Symbols **codepoint** as `Text` with animatable **`FontVariation.Settings`** (FILL 0→1, weight, grade, optical-size); a `selected` param springs **FILL 0→1** (outlined→filled morph) via the MotionScheme; optional circadian tint from `LocalCircadianAccent`. **SPIKE:** verify FontVariation FILL/weight axes render on target devices/API (fallback: two static glyphs cross-faded). ([official-docs-first at execution.])
+- [ ] **Step 1:** `DuskIcon` renders a Material Symbols **codepoint** as `Text` with animatable **`FontVariation.Settings`** (FILL 0→1, weight, grade, optical-size); a `selected` param springs **FILL 0→1** (outlined→filled morph) via the MotionScheme; optional circadian tint from `LocalCircadianAccent`. **SPIKE:** verify FontVariation FILL/weight axes render on target devices/API (fallback: two static glyphs cross-faded). ([official-docs-first at execution.])
 - [ ] **Step 2:** A small named-icon map for the icons P2 needs (the 3 nav tabs + avatar/back/settings). Rive pipeline deferred to the first animated-icon phase (note in code).
-- [ ] **Step 3: Commit** — `feat(designsystem): DryftIcon (Material Symbols variable, animatable fill morph)`.
+- [ ] **Step 3: Commit** — `feat(designsystem): DuskIcon (Material Symbols variable, animatable fill morph)`.
 
 ---
 
@@ -144,12 +144,12 @@ baselineprofile/                            (Macrobenchmark module)
 - [ ] **Step 2:** Unit-test the **cache** logic with a fake PackageManager (hit/miss/uninstalled → graceful fallback label). **Commit** — `feat(data): cached app label+icon resolver`.
 
 ### Task D2: App shell — NavHost + SharedTransitionLayout + glass nav
-**Files:** `ui/DryftApp.kt`, `ui/shell/DryftNavHost.kt`, `ui/shell/BottomNav.kt`, `ui/{today,merchants,story}/*Scaffold.kt`, `ui/profile/ProfileScreen.kt`, `MainActivity.kt`.
+**Files:** `ui/DuskApp.kt`, `ui/shell/DuskNavHost.kt`, `ui/shell/BottomNav.kt`, `ui/{today,merchants,story}/*Scaffold.kt`, `ui/profile/ProfileScreen.kt`, `MainActivity.kt`.
 
-- [ ] **Step 1:** `DryftApp` — `SharedTransitionLayout { NavHost(...) }`; top-level destinations **Today / Merchants / Story** (empty scaffolds on the `AmbientGlowCanvas`) + **Profile** + **Debug** + **Gallery**; saved-state per tab; subtle top-level transitions; **predictive back** enabled (default on 15+; verify NavHost `popExit/popEnter`). ([predictive back](https://developer.android.com/develop/ui/compose/system/predictive-back))
-- [ ] **Step 2:** `BottomNav` — a **GlassSurface** bar with 3 `DryftIcon`s doing the **fill-morph on select** + circadian tint; 48dp targets; header **avatar** → Profile.
+- [ ] **Step 1:** `DuskApp` — `SharedTransitionLayout { NavHost(...) }`; top-level destinations **Today / Merchants / Story** (empty scaffolds on the `AmbientGlowCanvas`) + **Profile** + **Debug** + **Gallery**; saved-state per tab; subtle top-level transitions; **predictive back** enabled (default on 15+; verify NavHost `popExit/popEnter`). ([predictive back](https://developer.android.com/develop/ui/compose/system/predictive-back))
+- [ ] **Step 2:** `BottomNav` — a **GlassSurface** bar with 3 `DuskIcon`s doing the **fill-morph on select** + circadian tint; 48dp targets; header **avatar** → Profile.
 - [ ] **Step 3:** `ProfileScreen` — settings stubs (sleep window edit reusing `SettingsRepository`; transparency + static-accent + reduce-motion toggles) + links to the **retained P1 debug ledger** and the **Design Gallery**.
-- [ ] **Step 4:** `MainActivity` now hosts `DryftApp()` inside `DryftTheme` (replaces the direct `DebugLedgerScreen`; the debug screen moves behind Profile→Debug).
+- [ ] **Step 4:** `MainActivity` now hosts `DuskApp()` inside `DuskTheme` (replaces the direct `DebugLedgerScreen`; the debug screen moves behind Profile→Debug).
 - [ ] **Step 5: Build + run.** **Commit** — `feat(app): shell — glass 3-tab nav + shared-transition scope + predictive back`.
 
 ### Task D3: Prove one shared-element drill-down
@@ -190,7 +190,7 @@ baselineprofile/                            (Macrobenchmark module)
 
 ## P2 — Definition of done
 - **Runs on device:** shell launches, 3 tabs switch with saved state, avatar→Profile, P1 debug ledger still reachable (Profile→Debug).
-- **The signature is live:** the `AmbientGlowCanvas` glows and **drifts through the full circadian cycle** (fast-forwardable in the gallery); glass surfaces render, catch the glow, and **fall back** (reduce-transparency/API<31/battery); `DryftIcon` does the outlined→filled **fill-morph** on tab select.
+- **The signature is live:** the `AmbientGlowCanvas` glows and **drifts through the full circadian cycle** (fast-forwardable in the gallery); glass surfaces render, catch the glow, and **fall back** (reduce-transparency/API<31/battery); `DuskIcon` does the outlined→filled **fill-morph** on tab select.
 - **Buttery motion:** odometer roll, posting slide+haptic, stamp, staggered reveal, and one **shared-element drill-down + predictive back** all feel iPhone-grade; springs come from `MotionScheme.expressive()` and **redirect on interruption**.
 - **God-speed, verified (not claimed):** Baseline Profile applied; Compose strong-skipping on; **Macrobenchmark + JankStats show P99 < 8ms @ 120Hz** and jank-free first seconds on the test phone.
 - **Frugal, verified:** ambient glow renders at a **low rate** (does not hold 120Hz at idle) and **pauses when unseen**; the **`QualityTier`** degrades glow/blur/motion under power-save / low battery / thermal pressure (unified with reduce-motion/-transparency); glass is single-pass (no stacked-blur overdraw); the **idle-glow power draw sits within budget** (Macrobenchmark power metric). Background unchanged (ADR-0009).

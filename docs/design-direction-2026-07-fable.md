@@ -1,4 +1,4 @@
-# DRYFT — Design Direction: "The Living Statement"
+# DUSK — Design Direction: "The Living Statement"
 ### 2026-07-02 · whole-app visual direction pass (Fable)
 
 A direction document, not a spec change. It builds on the locked decisions (design-spec §2–§12, ADR-0007 + amendment) and the founder's three asks this pass: a real color system with roles and restraint, a distinctive non-generic look, and one cohesive language across Today / Merchants / Story. Where it proposes amending a previously locked detail, that is **explicitly flagged** — nothing here silently contradicts the specs.
@@ -9,9 +9,9 @@ Research base: fintech color-system practice (one neutral system + one action co
 
 ## 0. The point of view (read this first — everything derives from it)
 
-**Dryft is not a dashboard. It is a document.**
+**Dusk is not a dashboard. It is a document.**
 
-Every screen-time app renders the same dashboard: a big metric, a donut, a grid of rounded cards. Dryft's metaphor — a bank for your seconds — hands us a completely different visual ancestor: **the printed financial document.** Bank statements. Passbooks. Receipts. The terminal printout. Documents built from *ruled lines, tabular columns, ink tiers, and one stamp* — where hierarchy comes from typography and ruling, not from boxes and color.
+Every screen-time app renders the same dashboard: a big metric, a donut, a grid of rounded cards. Dusk's metaphor — a bank for your seconds — hands us a completely different visual ancestor: **the printed financial document.** Bank statements. Passbooks. Receipts. The terminal printout. Documents built from *ruled lines, tabular columns, ink tiers, and one stamp* — where hierarchy comes from typography and ruling, not from boxes and color.
 
 The through-line, in one sentence:
 
@@ -121,7 +121,7 @@ Everything else that currently borrows the accent migrates: buttons and the avat
 
 ### 1.4 How it coexists with the circadian signature
 
-The circadian accent stops being *the* color of the app and becomes the app's **clock**. Because the rest of the interface is disciplined slate + static indigo + rare gold, the drifting hue reads as *information* ("it's golden hour") rather than *theme*. The brand stays anchored: indigo is both the `Primary` and the accent's midnight phase, so the static and living systems share one root — marketing, app icon, and 3 AM all look like Dryft.
+The circadian accent stops being *the* color of the app and becomes the app's **clock**. Because the rest of the interface is disciplined slate + static indigo + rare gold, the drifting hue reads as *information* ("it's golden hour") rather than *theme*. The brand stays anchored: indigo is both the `Primary` and the accent's midnight phase, so the static and living systems share one root — marketing, app icon, and 3 AM all look like Dusk.
 
 ---
 
@@ -129,7 +129,7 @@ The circadian accent stops being *the* color of the app and becomes the app's **
 
 Two families, locked (Inter for data, Space Grotesk for voice). The direction sharpens *where each speaks* and adds the document register.
 
-**The rule of registers:** Space Grotesk is **the voice** (greeting, wrap headlines, wordmark, witty section titles — anywhere Dryft *talks*). Inter is **the clerk** (every number, every label, every row — anywhere Dryft *records*). A number is never set in Grotesk (no `tnum`, digits jitter); Grotesk never appears below 16sp.
+**The rule of registers:** Space Grotesk is **the voice** (greeting, wrap headlines, wordmark, witty section titles — anywhere Dusk *talks*). Inter is **the clerk** (every number, every label, every row — anywhere Dusk *records*). A number is never set in Grotesk (no `tnum`, digits jitter); Grotesk never appears below 16sp.
 
 | Style | Family / weight | Size / leading | Tracking | Use |
 |---|---|---|---|---|
@@ -148,7 +148,7 @@ Two families, locked (Inter for data, Space Grotesk for voice). The direction sh
 
 Craft constants (mostly as built, now named): negative tracking scales with size (−1% ≥ 22sp, −2% ≥ 30sp, −3% ≥ 64sp); `LineHeightStyle.Trim.Both` on all display type; tracked-uppercase Inter labels are the *structural* voice — they mark sections the way a statement marks columns, and they always come with a hairline (§3.1).
 
-**Dual-display law rendering** (product-spec §2): the Rift value leads in `TextHigh` tabular; the human bracket follows in `TextMedium` — `5,420 · 1h 30m`, sizes one step apart, never the same color. This two-tone pattern is itself a recognizable Dryft texture.
+**Dual-display law rendering** (product-spec §2): the Rift value leads in `TextHigh` tabular; the human bracket follows in `TextMedium` — `5,420 · 1h 30m`, sizes one step apart, never the same color. This two-tone pattern is itself a recognizable Dusk texture.
 
 ---
 
@@ -179,13 +179,13 @@ One row anatomy everywhere data lists: `[36dp icon/monogram] [name (+sub)] .....
 - **Segmented period selector** (Today · Week · Month): `Card` track, selected segment = `Elevated` fill + `TextHigh`, 10dp radius. **Deliberately neutral** — switching periods is navigation, not celebration.
 - **Chips/tags:** 8dp radius (squarer = document tags), hairline outline, `TextMedium`; selected = indigo outline + indigo text (no fill).
 - **Sheets:** `Overlay` (glass when floating over content), 28dp top radius, 32dp grabber, title as a Rule.
-- **The Stamp component:** `SealGold` 1.5dp border + gold tracked-uppercase text, 10dp radius, rotated **−4°**, stamped in with the existing `Stamp` motion + haptic. Used for the seal, Day-Type, records. The single most Dryft-owned component — treat it like the logo.
+- **The Stamp component:** `SealGold` 1.5dp border + gold tracked-uppercase text, 10dp radius, rotated **−4°**, stamped in with the existing `Stamp` motion + haptic. Used for the seal, Day-Type, records. The single most Dusk-owned component — treat it like the logo.
 
 Focus/pressed states: indigo focus ring (2dp, 2dp offset); pressed = surface step-up (`Card`→`Elevated`), never opacity dips.
 
 ### 3.5 The ghost numeral (signature texture)
 
-Backgrounds stay solid (no gradient washes — locked out), so *typography itself is the texture*: a huge cropped `TextGhost` tabular numeral or word bleeding off a corner — the sealed statement's date across the statement head like a watermark, Story's month heatmap with a ghost `JUL`, a wrap cover with the year cropped at the edge. At ~1.8:1 it's felt more than read (always decorative, never information, `contentDescription = null`). GPU-cheap — it's just text — and it makes screens unmistakably Dryft in a screenshot.
+Backgrounds stay solid (no gradient washes — locked out), so *typography itself is the texture*: a huge cropped `TextGhost` tabular numeral or word bleeding off a corner — the sealed statement's date across the statement head like a watermark, Story's month heatmap with a ghost `JUL`, a wrap cover with the year cropped at the edge. At ~1.8:1 it's felt more than read (always decorative, never information, `contentDescription = null`). GPU-cheap — it's just text — and it makes screens unmistakably Dusk in a screenshot.
 
 ---
 
@@ -194,7 +194,7 @@ Backgrounds stay solid (no gradient washes — locked out), so *typography itsel
 ### 4.1 Today — "the live page of the book" (structure locked; refinements only)
 
 ```
-  DRYFT                                    ◉ avatar(indigo)
+  DUSK                                    ◉ avatar(indigo)
   Evening, Deep — the ledger's             ← Grotesk voice; name = live accent
   about to close.
  ┌──────────────────────────────────────┐
@@ -312,9 +312,9 @@ Budget: exactly **one** ambient loop app-wide (the pulse dot). Everything else i
 
 ## 6. Why this isn't generic
 
-The known AI-design fingerprint and Dryft's answer, point by point:
+The known AI-design fingerprint and Dusk's answer, point by point:
 
-| The tell | Dryft |
+| The tell | Dusk |
 |---|---|
 | Soft glow / gradient-wash backgrounds | Solid slate paper; atmosphere comes from *one* drifting solid surface and typography, not washes |
 | Identical rounded-card grid | Rules and ruled rows for all data; Panels only for objects; exactly one vivid surface per screen |
@@ -324,7 +324,7 @@ The known AI-design fingerprint and Dryft's answer, point by point:
 | Lavender-accent-on-everything | The stamp economy: accent whitelisted to 5 uses; interaction is static indigo; gold is earned nightly |
 | Green-good / red-bad | Slate trend + arrows; category pigments; no red anywhere (locked) |
 
-But the deeper answer is the through-line, not the avoidance list: **Dryft is a document, and its colors behave like money.** Ink does the work; light is spent sparingly; gold is earned when the day seals. No competitor owns "the living statement" — a page that fills all day, rules off, and stamps shut — and every primitive here (the Rule, the two-tone value, the Stamp, the ghost numeral, the allocation tape, the one vivid surface) is a restatement of that single idea. That is what makes it cohesive across Today, Merchants, and Story, and what makes it recognizable from a single cropped screenshot.
+But the deeper answer is the through-line, not the avoidance list: **Dusk is a document, and its colors behave like money.** Ink does the work; light is spent sparingly; gold is earned when the day seals. No competitor owns "the living statement" — a page that fills all day, rules off, and stamps shut — and every primitive here (the Rule, the two-tone value, the Stamp, the ghost numeral, the allocation tape, the one vivid surface) is a restatement of that single idea. That is what makes it cohesive across Today, Merchants, and Story, and what makes it recognizable from a single cropped screenshot.
 
 **Implementation order (all GPU-cheap, mostly token work):** 1) color tokens (`Well`, `Hairline`, `TextFaint`, `SealGold`, category palette) + the TextLow/TextFaint fix and button/avatar/monogram migration to `Primary`/brand-hue; 2) the Rule + row family as designsystem components; 3) the Stamp; 4) Merchants on the register language; 5) Story hub + duotone covers; 6) ghost numerals + rule-draw motion last (pure polish).
 

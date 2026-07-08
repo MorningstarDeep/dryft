@@ -1,6 +1,6 @@
-# Dryft — Project Guide (read first)
+# Dusk — Project Guide (read first)
 
-Dryft is a **bank statement for your day** — it reframes phone time with banking language (merchants, transactions, statement, "spent"), denominated in **time itself (hours & minutes)**, to make time-spending visible WITHOUT guilt. Awareness-first, no-loss, never moralizes about apps. *(The "Rifts"/seconds currency was **retired 2026-07-02 — ADR-0012**; time is the unit. "86,400 seconds / 24 hours" survives only as an optional onboarding reveal, not the everyday unit.)*
+Dusk is a **bank statement for your day** — it reframes phone time with banking language (merchants, transactions, statement, "spent"), denominated in **time itself (hours & minutes)**, to make time-spending visible WITHOUT guilt. Awareness-first, no-loss, never moralizes about apps. *(The "Rifts"/seconds currency was **retired 2026-07-02 — ADR-0012**; time is the unit. "86,400 seconds / 24 hours" survives only as an optional onboarding reveal, not the everyday unit.)*
 
 ## Single sources of truth — do NOT create duplicate specs
 - **Product / logic:** `docs/product-spec.md`
@@ -31,4 +31,4 @@ v1: Native **Kotlin + Jetpack Compose**, Clean Architecture + feature modules, H
 The reward economy: Savings Rifts, Dividends, per-app reward points, borrow-from-tomorrow, the 3-layer override (ADR-0001). The hourglass/sand visual metaphor (ADR-0007).
 
 ## Claude memory
-Durable rules/overview also live in Claude memory: `MEMORY.md` + the `dryft-*` files.
+Durable rules/overview also live in Claude memory: `MEMORY.md` + the `dusk-*` files.

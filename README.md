@@ -1,4 +1,4 @@
-# Dryft
+# Dusk
 
 Reframes phone usage as money — **86,400 Rifts/day, one per second** — to make time-spending visible, without guilt. See `docs/` for product, design, and decision records; `CLAUDE.md` for working rules.
 
@@ -10,7 +10,7 @@ Native Android · Kotlin 2.3.21 · Jetpack Compose (BOM 2026.06.00) · Hilt 2.60
 
 - `core:domain` — pure Kotlin/JVM, zero Android imports (the ledger logic; JVM-unit-tested).
 - `core:data` — Android: `UsageStatsManager` source, Room, DataStore, WorkManager, Hilt, `AppInfoResolver`.
-- `core:designsystem` — the UI foundation (P2): tokens + `DryftTheme`, the pure circadian-accent engine, ambient value-glow, glass (Haze), motion primitives + odometer, `DryftIcon`. UI-pure, no Hilt.
+- `core:designsystem` — the UI foundation (P2): tokens + `DuskTheme`, the pure circadian-accent engine, ambient value-glow, glass (Haze), motion primitives + odometer, `DuskIcon`. UI-pure, no Hilt.
 - `app` — DI root + the app shell (Nav-Compose + `SharedTransitionLayout` + glass nav), Profile, the Design Gallery, and the retained debug screen.
 - `baselineprofile` — Macrobenchmark module (startup / jank / power + Baseline Profile generator).
 
@@ -29,7 +29,7 @@ Requires the Android SDK (API 36) and JDK 17+ (the build provisions a 17 toolcha
 
 The app opens on the **shell**: the value-glow background drifting with the time of day, three glass tabs (Today / Merchants / Story), and a header avatar. Tap the avatar → **Profile** → **Design Gallery** to see every P2 foundation piece live: the scrubbable circadian glow (with its live WCAG-contrast readout), the odometer, glass-over-content, the motion primitives, the shared-element drill-down, the accessibility/frugality toggles, and a live jank overlay. **Profile → Debug ledger** reaches the retained P1 engine screen (grant Usage Access there to see the real day ledger).
 
-> Use a **real phone**, not an emulator — Dryft reads real app-usage data an emulator doesn't have.
+> Use a **real phone**, not an emulator — Dusk reads real app-usage data an emulator doesn't have.
 
 ### Performance harness (Baseline Profile + Macrobenchmark)
 
@@ -37,7 +37,7 @@ The `:baselineprofile` module hosts the startup/jank/power benchmarks + the Base
 
 ```bash
 ./gradlew :baselineprofile:connectedBenchmarkAndroidTest \
-  -Pandroid.testInstrumentationRunnerArguments.class=com.dryft.baselineprofile.ScrollJankBenchmark
+  -Pandroid.testInstrumentationRunnerArguments.class=com.dusk.baselineprofile.ScrollJankBenchmark
 ```
 
 > **AGP 9.2 note:** the automated `androidx.baselineprofile` Gradle plugin is temporarily dropped — v1.4.1 rejects AGP 9.2. **Fix:** bump `benchmark` to **1.5.0-alpha06** (adds AGP/R8 9.1+ support), then re-add the plugin. The macrobenchmark module still runs directly. Meanwhile the performance *engineering* (Compose strong-skipping, draw-phase-only animation, low-rate + lifecycle-paused ambient glow, the adaptive `QualityTier`) ships in the app, and the Design Gallery's **live JankStats overlay** shows real on-device frame health.
@@ -61,7 +61,7 @@ The `:baselineprofile` module hosts the startup/jank/power benchmarks + the Base
 ## P2 — definition of done
 
 - **Shell runs on device:** 3 glass tabs with saved state, avatar → Profile, P1 debug ledger reachable (Profile → Debug). ✓ verified on a real phone.
-- **The signature is live:** the `AmbientGlowCanvas` glows and drifts through the full circadian cycle (fast-forwardable in the gallery); glass surfaces render and catch the glow, with reduce-transparency / API<31 / low-battery opaque fallbacks; `DryftIcon` does the outlined→filled morph on tab select. ✓
+- **The signature is live:** the `AmbientGlowCanvas` glows and drifts through the full circadian cycle (fast-forwardable in the gallery); glass surfaces render and catch the glow, with reduce-transparency / API<31 / low-battery opaque fallbacks; `DuskIcon` does the outlined→filled morph on tab select. ✓
 - **Buttery motion:** odometer roll, posting slide+haptic, stamp, staggered reveal, and one shared-element drill-down + predictive back — springs from `MotionScheme.expressive()`. ✓
 - **Accessible:** the contrast-invariant unit test is green (every circadian phase ≥ 4.5:1); reduce-motion → snap+haptic; reduce-transparency → opaque; static-accent works; 48dp targets. ✓
 - **Frugal (in code):** ambient glow renders at a low rate and pauses when unseen; the `QualityTier` degrades glow/blur/motion under power-save / low battery / thermal; glass is single-pass. ✓

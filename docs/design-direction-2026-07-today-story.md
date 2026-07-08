@@ -1,4 +1,4 @@
-# DRYFT — Today as a Story: "The Day, Narrated"
+# DUSK — Today as a Story: "The Day, Narrated"
 ### 2026-07-04 · Today-screen deep design pass (Fable) · builds on "The Living Statement" (2026-07-02)
 
 A beat-by-beat design for the Today screen as a **chronological, narrated day-story** — a report with
@@ -281,7 +281,7 @@ Foot row keeps the built FIRST OPEN · BUSIEST HOUR · LAST OPEN cells.
 
 ## 6. Motion — "the page prints itself as you read"
 
-One system, three moves, zero loops. All springs come from the existing `DryftMotion` (M3 Expressive
+One system, three moves, zero loops. All springs come from the existing `DuskMotion` (M3 Expressive
 `MotionScheme`): **spatial** specs for anything that moves or grows, **effects** specs for alpha and
 count-ups (non-spatial, no overshoot — a number must never overshoot and tick back; it lands). Everything
 is `graphicsLayer`/draw-phase; no layout animation anywhere. Reduce-motion (OS or in-app) renders every

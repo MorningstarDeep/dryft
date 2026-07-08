@@ -7,7 +7,7 @@ v1 must derive per-app sessions, pickups/unlocks, quick-checks, and background a
 ## Decision
 - **Data source:** `UsageStatsManager.queryEvents()` — pair `ACTIVITY_RESUMED` / `ACTIVITY_PAUSED` at the **package** level (handle `END_OF_DAY` roll-over at midnight, multiple activities per app, multi-window, and the ~45s grace-gap). Derive pickups / unlocks / quick-checks from screen-interactive / keyguard events where available (else a light `SCREEN_ON` / `SCREEN_OFF` / `USER_PRESENT` receiver). **Never Accessibility** (Play policy risk).
 - **Background:** **WorkManager** (~15-min periodic roll-ups) + a re-query on **app-open** and **screen-off**. UsageStats records events even when we're not running, so retroactive re-query reconstructs the full ledger accurately. **No persistent foreground service in v1.**
-- **In-app live loop (foreground only):** while Dryft is visible, a ViewModel-scoped ticker runs the per-second **clock countdown** (remaining balance, smooth odometer) + a light UsageStats re-query (~1–2s) to update the live "spent + where." Runs only while on-screen → no battery/stability cost.
+- **In-app live loop (foreground only):** while Dusk is visible, a ViewModel-scoped ticker runs the per-second **clock countdown** (remaining balance, smooth odometer) + a light UsageStats re-query (~1–2s) to update the live "spent + where." Runs only while on-screen → no battery/stability cost.
 - **Widgets:** update on the ~15-min cadence (Android's widget refresh limit anyway).
 
 ## Rationale

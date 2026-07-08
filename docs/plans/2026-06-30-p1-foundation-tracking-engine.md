@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking. Always use the **ponytail** approach (laziest working solution) and **test properly** — see `CLAUDE.md`.
 
-**Goal:** Build the headless core of Dryft v1 — a native Android project that accurately tracks where each of the day's 86,400 Rifts (seconds) go (apps + Sleep + Offline), persists the ledger, and exposes a live balance — verifiable via a debug screen, with no real UI yet.
+**Goal:** Build the headless core of Dusk v1 — a native Android project that accurately tracks where each of the day's 86,400 Rifts (seconds) go (apps + Sleep + Offline), persists the ledger, and exposes a live balance — verifiable via a debug screen, with no real UI yet.
 
 **Architecture:** Clean Architecture in three Gradle modules — `core:domain` (pure Kotlin, JVM-unit-tested: session/pickup derivation + per-second allocation), `core:data` (Android: `UsageStatsManager` source, Room, WorkManager, DataStore, Hilt), and `app` (DI root + a debug verification screen). The ledger is **always reconstructed on demand from `UsageStatsManager.queryEvents()`** (self-healing); WorkManager and the in-app loop are best-effort refreshers, never the source of truth (ADR-0009).
 
@@ -51,7 +51,7 @@ build.gradle.kts                         (root)
 
 core/domain/                             (pure Kotlin/JVM — no Android)
   build.gradle.kts
-  src/main/kotlin/com/dryft/core/domain/
+  src/main/kotlin/com/dusk/core/domain/
     model/Ledger.kt                      (UsageEvent, EventType, AppSession, Pickup, BucketKind, DayBucket, MerchantTally, DayLedger, SleepWindow)
     time/Clock.kt                        (Clock interface, DayBoundaries)
     tracking/SessionBuilder.kt           (events -> app sessions, grace gap)
@@ -60,25 +60,25 @@ core/domain/                             (pure Kotlin/JVM — no Android)
     repo/LedgerRepository.kt             (interface)
     repo/SettingsRepository.kt           (interface)
     repo/UsageEventSource.kt             (interface)
-  src/test/kotlin/com/dryft/core/domain/ (JVM unit tests + fakes)
+  src/test/kotlin/com/dusk/core/domain/ (JVM unit tests + fakes)
 
 core/data/                               (Android library)
   build.gradle.kts
-  src/main/kotlin/com/dryft/core/data/
+  src/main/kotlin/com/dusk/core/data/
     usage/AndroidUsageEventSource.kt
     usage/UsageAccess.kt                 (permission check + intent)
-    db/entities.kt  db/Daos.kt  db/DryftDatabase.kt
+    db/entities.kt  db/Daos.kt  db/DuskDatabase.kt
     settings/SettingsDataStore.kt
     repo/LedgerRepositoryImpl.kt
     work/RollupWorker.kt  work/BootReceiver.kt  work/RollupScheduler.kt
     di/DataModule.kt
-  src/androidTest/kotlin/com/dryft/core/data/ (Room instrumented tests)
+  src/androidTest/kotlin/com/dusk/core/data/ (Room instrumented tests)
 
 app/
   build.gradle.kts
   src/main/AndroidManifest.xml           (PACKAGE_USAGE_STATS, RECEIVE_BOOT_COMPLETED, FOREGROUND? no)
-  src/main/kotlin/com/dryft/
-    DryftApplication.kt                  (@HiltAndroidApp + WorkManager config)
+  src/main/kotlin/com/dusk/
+    DuskApplication.kt                  (@HiltAndroidApp + WorkManager config)
     MainActivity.kt                      (debug screen host)
     debug/DebugLedgerScreen.kt  debug/DebugViewModel.kt
 ```
@@ -150,7 +150,7 @@ dependencyResolutionManagement {
     repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
     repositories { google(); mavenCentral() }
 }
-rootProject.name = "Dryft"
+rootProject.name = "Dusk"
 include(":app", ":core:domain", ":core:data")
 ```
 
@@ -212,7 +212,7 @@ plugins {
     alias(libs.plugins.hilt)
 }
 android {
-    namespace = "com.dryft.core.data"
+    namespace = "com.dusk.core.data"
     compileSdk = 36
     defaultConfig {
         minSdk = 26
@@ -240,7 +240,7 @@ dependencies {
 
 ### Task 4: `app` module gradle + manifest + Application + MainActivity stub
 
-**Files:** Create `app/build.gradle.kts`, `app/src/main/AndroidManifest.xml`, `DryftApplication.kt`, `MainActivity.kt`
+**Files:** Create `app/build.gradle.kts`, `app/src/main/AndroidManifest.xml`, `DuskApplication.kt`, `MainActivity.kt`
 
 - [ ] **Step 1: `app/build.gradle.kts`** — application, Compose, Hilt; depends on both core modules.
 
@@ -252,9 +252,9 @@ plugins {
     alias(libs.plugins.hilt)
 }
 android {
-    namespace = "com.dryft"
+    namespace = "com.dusk"
     compileSdk = 36
-    defaultConfig { applicationId = "com.dryft"; minSdk = 26; targetSdk = 36; versionCode = 1; versionName = "0.1.0" }
+    defaultConfig { applicationId = "com.dusk"; minSdk = 26; targetSdk = 36; versionCode = 1; versionName = "0.1.0" }
     buildFeatures { compose = true }
     compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
     kotlinOptions { jvmTarget = "17" }
@@ -279,23 +279,23 @@ dependencies {
     <uses-permission android:name="android.permission.PACKAGE_USAGE_STATS"
         tools:ignore="ProtectedPermissions" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
-    <application android:name=".DryftApplication" android:label="Dryft" android:theme="@style/Theme.Material3.DynamicColors.DayNight">
+    <application android:name=".DuskApplication" android:label="Dusk" android:theme="@style/Theme.Material3.DynamicColors.DayNight">
         <activity android:name=".MainActivity" android:exported="true">
             <intent-filter><action android:name="android.intent.action.MAIN"/>
                 <category android:name="android.intent.category.LAUNCHER"/></intent-filter>
         </activity>
-        <receiver android:name="com.dryft.core.data.work.BootReceiver" android:exported="true">
+        <receiver android:name="com.dusk.core.data.work.BootReceiver" android:exported="true">
             <intent-filter><action android:name="android.intent.action.BOOT_COMPLETED"/></intent-filter>
         </receiver>
     </application>
 </manifest>
 ```
 
-- [ ] **Step 3: `DryftApplication.kt`** — Hilt + custom WorkManager config (Hilt worker factory):
+- [ ] **Step 3: `DuskApplication.kt`** — Hilt + custom WorkManager config (Hilt worker factory):
 
 ```kotlin
 @HiltAndroidApp
-class DryftApplication : Application(), Configuration.Provider {
+class DuskApplication : Application(), Configuration.Provider {
     @Inject lateinit var workerFactory: HiltWorkerFactory
     override val workManagerConfiguration: Configuration
         get() = Configuration.Builder().setWorkerFactory(workerFactory).build()
@@ -343,7 +343,7 @@ class LedgerTest {
 - [ ] **Step 3: Implement** `model/Ledger.kt`:
 
 ```kotlin
-package com.dryft.core.domain.model
+package com.dusk.core.domain.model
 
 enum class EventType { APP_RESUMED, APP_PAUSED, SCREEN_ON, SCREEN_OFF, USER_PRESENT }
 data class UsageEvent(val pkg: String?, val type: EventType, val timestampMs: Long)
@@ -366,7 +366,7 @@ data class SleepWindow(val startMinute: Int, val endMinute: Int)
 - [ ] **Step 4: Implement** `time/Clock.kt`:
 
 ```kotlin
-package com.dryft.core.domain.time
+package com.dusk.core.domain.time
 interface Clock { fun nowMs(): Long }
 /** Local-day boundaries. zoneOffsetMs = current UTC offset in ms (DST-aware, supplied by the Android layer). */
 data class DayBoundaries(val startMs: Long, val endMs: Long) {
@@ -428,9 +428,9 @@ class SessionBuilderTest {
 - [ ] **Step 3: Implement** `SessionBuilder.kt` — build raw segments by pairing RESUMED/PAUSED (a new RESUMED closes any open segment at its timestamp), then a merge pass joins adjacent **same-package** segments whose gap `< graceGapMs`:
 
 ```kotlin
-package com.dryft.core.domain.tracking
-import com.dryft.core.domain.model.*
-import com.dryft.core.domain.model.EventType.*
+package com.dusk.core.domain.tracking
+import com.dusk.core.domain.model.*
+import com.dusk.core.domain.model.EventType.*
 
 class SessionBuilder(private val graceGapMs: Long = 45_000) {
     fun build(events: List<UsageEvent>): List<AppSession> {
@@ -495,9 +495,9 @@ class PickupBuilderTest {
 - [ ] **Step 3: Implement:**
 
 ```kotlin
-package com.dryft.core.domain.tracking
-import com.dryft.core.domain.model.*
-import com.dryft.core.domain.model.EventType.*
+package com.dusk.core.domain.tracking
+import com.dusk.core.domain.model.*
+import com.dusk.core.domain.model.EventType.*
 
 class PickupBuilder(private val quickCheckMs: Long = 15_000) {
     fun build(events: List<UsageEvent>): List<Pickup> {
@@ -556,8 +556,8 @@ class DayAllocatorTest {
 - [ ] **Step 3: Implement** using interval arithmetic (clip to `[dayStart, min(now, dayStart+86_400_000)]`; app intervals take precedence; sleep = sleepRanges − appIntervals; offline = day − app − sleep):
 
 ```kotlin
-package com.dryft.core.domain.tracking
-import com.dryft.core.domain.model.*
+package com.dusk.core.domain.tracking
+import com.dusk.core.domain.model.*
 
 class DayAllocator {
     fun allocate(sessions: List<AppSession>, sleep: List<LongRange>, dayStartMs: Long, nowMs: Long)
@@ -619,8 +619,8 @@ class DayAllocator {
 - [ ] **Step 1:** Define (pure interfaces; `Flow` from coroutines is allowed in domain):
 
 ```kotlin
-package com.dryft.core.domain.repo
-import com.dryft.core.domain.model.*
+package com.dusk.core.domain.repo
+import com.dusk.core.domain.model.*
 import kotlinx.coroutines.flow.Flow
 
 interface UsageEventSource {
@@ -649,12 +649,12 @@ interface LedgerRepository {
 
 ### Task 10: Room entities, DAOs, database
 
-**Files:** Create `db/entities.kt`, `db/Daos.kt`, `db/DryftDatabase.kt`
+**Files:** Create `db/entities.kt`, `db/Daos.kt`, `db/DuskDatabase.kt`
 
 - [ ] **Step 1:** Entities — store the derived ledger per day (recomputed/upserted on refresh), so reads are instant and history survives:
 
 ```kotlin
-package com.dryft.core.data.db
+package com.dusk.core.data.db
 import androidx.room.*
 
 @Entity(tableName = "day_bucket", primaryKeys = ["dayStartMs", "kind", "appKey"])
@@ -687,7 +687,7 @@ data class DaySummaryEntity(@PrimaryKey val dayStartMs: Long, val pickups: Int, 
 
 ```kotlin
 @Database(entities = [DayBucketEntity::class, MerchantDailyEntity::class, DaySummaryEntity::class], version = 1, exportSchema = true)
-abstract class DryftDatabase : RoomDatabase() { abstract fun ledgerDao(): LedgerDao }
+abstract class DuskDatabase : RoomDatabase() { abstract fun ledgerDao(): LedgerDao }
 ```
 
 - [ ] **Step 4: Commit** — `git commit -am "feat(data): room entities, daos, database"`
@@ -701,9 +701,9 @@ abstract class DryftDatabase : RoomDatabase() { abstract fun ledgerDao(): Ledger
 ```kotlin
 @RunWith(AndroidJUnit4::class)
 class LedgerDaoTest {
-    private lateinit var db: DryftDatabase; private lateinit var dao: LedgerDao
+    private lateinit var db: DuskDatabase; private lateinit var dao: LedgerDao
     @Before fun setup() { val ctx = ApplicationProvider.getApplicationContext<Context>()
-        db = Room.inMemoryDatabaseBuilder(ctx, DryftDatabase::class.java).build(); dao = db.ledgerDao() }
+        db = Room.inMemoryDatabaseBuilder(ctx, DuskDatabase::class.java).build(); dao = db.ledgerDao() }
     @After fun teardown() = db.close()
     @Test fun upsert_and_read_buckets() = runTest {
         dao.upsertBuckets(listOf(DayBucketEntity(0, "APP", "ig", 20)))
@@ -825,7 +825,7 @@ class RollupWorker @AssistedInject constructor(
 
 ```kotlin
 object RollupScheduler {
-    private const val NAME = "dryft-rollup"
+    private const val NAME = "dusk-rollup"
     fun schedule(ctx: Context) {
         val req = PeriodicWorkRequestBuilder<RollupWorker>(15, TimeUnit.MINUTES).build()
         WorkManager.getInstance(ctx).enqueueUniquePeriodicWork(NAME, ExistingPeriodicWorkPolicy.KEEP, req)
@@ -846,7 +846,7 @@ class BootReceiver : BroadcastReceiver() {
 }
 ```
 
-- [ ] **Step 4:** Call `RollupScheduler.schedule(this)` in `DryftApplication.onCreate()` and `RollupScheduler.runOnceNow(this)` + `repo.refreshToday()` on app-open (MainActivity) — so data is never stale-dependent on the worker firing (research: WorkManager is best-effort).
+- [ ] **Step 4:** Call `RollupScheduler.schedule(this)` in `DuskApplication.onCreate()` and `RollupScheduler.runOnceNow(this)` + `repo.refreshToday()` on app-open (MainActivity) — so data is never stale-dependent on the worker firing (research: WorkManager is best-effort).
 - [ ] **Step 5: Commit** — `git commit -am "feat(data): rollup worker + 15min schedule + boot reschedule"`
 
 ### Task 16: Live balance use case (foreground-only)
@@ -873,7 +873,7 @@ class BootReceiver : BroadcastReceiver() {
 
 **Files:** Create `di/DataModule.kt`
 
-- [ ] **Step 1:** Provide `DryftDatabase` (+ DAO), `DataStore<Preferences>`, and **bind** `UsageEventSource`→`AndroidUsageEventSource`, `SettingsRepository`→`SettingsDataStore`, `LedgerRepository`→`LedgerRepositoryImpl`. Provide a `Clock` from `System::currentTimeMillis`. (`@Module @InstallIn(SingletonComponent::class)`.)
+- [ ] **Step 1:** Provide `DuskDatabase` (+ DAO), `DataStore<Preferences>`, and **bind** `UsageEventSource`→`AndroidUsageEventSource`, `SettingsRepository`→`SettingsDataStore`, `LedgerRepository`→`LedgerRepositoryImpl`. Provide a `Clock` from `System::currentTimeMillis`. (`@Module @InstallIn(SingletonComponent::class)`.)
 - [ ] **Step 2: Build to verify DI graph** — `./gradlew :app:assembleDebug` — Expected: BUILD SUCCESSFUL.
 - [ ] **Step 3: Commit** — `git commit -am "feat(data): hilt module wiring"`
 

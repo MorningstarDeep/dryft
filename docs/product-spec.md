@@ -1,4 +1,4 @@
-# DRYFT — v1 Product Spec (Awareness)
+# DUSK — v1 Product Spec (Awareness)
 ### Version 2.0 · June 29, 2026
 *Confidential & Proprietary*
 
@@ -10,7 +10,7 @@ This document supersedes the engine described in the original vision doc (archiv
 
 ## 1. What v1 is
 
-Dryft reframes phone usage as money: every day you get **86,400 Rifts** (one per second) and Dryft shows you where they went. v1 is the **awareness layer only** — a beautiful, automatic mirror of your day, with a nightly reveal you actually want to read.
+Dusk reframes phone usage as money: every day you get **86,400 Rifts** (one per second) and Dusk shows you where they went. v1 is the **awareness layer only** — a beautiful, automatic mirror of your day, with a nightly reveal you actually want to read.
 
 **The core bet:** the money reframe changes awareness without any productivity scoring, guilt, or "good app / bad app" judgment. There is no way to *lose*.
 
@@ -191,7 +191,7 @@ Names are illustrative and tunable with the rest of the copy; the selection logi
 | Widget | Size | Content |
 |---|---|---|
 | **Balance** (default) | 2×2 | Live draining balance, countdown, thin drain bar |
-| **Lock-screen line** | banner | `DRYFT · 43,280 Rifts · ████░░░░` — one glance, every unlock (Android 13+) |
+| **Lock-screen line** | banner | `DUSK · 43,280 Rifts · ████░░░░` — one glance, every unlock (Android 13+) |
 | **Today's top 3** | 4×2 | Top 3 transactions so far + balance |
 | **Day Type** | 2×2 | Today's Day Type + headline stat |
 
@@ -325,5 +325,5 @@ Auto-generated from statements; watermarked on Free, clean on Pro:
 
 ---
 
-*DRYFT — v1 Product Spec v2.0 — June 29, 2026*
+*DUSK — v1 Product Spec v2.0 — June 29, 2026*
 *Your time is drifting. Now you can see it.*

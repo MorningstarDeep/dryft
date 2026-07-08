@@ -4,7 +4,7 @@
 ## The wow-engine: four framings that make a fact land
 1. **Annualize** — "today × 365": *"at today's pace, that's 62 full days of this year on this screen."* The single strongest "never thought about it" trigger.
 2. **Densify** — rate per waking hour: *"4.7 pickups every waking hour — one every 13 minutes."*
-3. **Self-compare** — your morning vs your evening, your top-2 vs the rest. No population shaming; Dryft compares you to you.
+3. **Self-compare** — your morning vs your evening, your top-2 vs the rest. No population shaming; Dusk compares you to you.
 4. **Name the habit** — give a recurring behavior a noun (the doorman, the boomerang, the window-shoppers, the nightcap). Naming is what makes it *relatable* instead of data.
 
 ## TIER 1 — derivable NOW from events we already collect (build next)

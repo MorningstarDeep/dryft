@@ -16,5 +16,5 @@ plugins {
     // Auto-provisions the JDK 17 toolchain (we run Gradle on JDK 21).
     id("org.gradle.toolchains.foojay-resolver-convention") version "1.0.0"
 }
-rootProject.name = "Dryft"
+rootProject.name = "Dusk"
 include(":app", ":core:domain", ":core:data", ":core:designsystem", ":baselineprofile")

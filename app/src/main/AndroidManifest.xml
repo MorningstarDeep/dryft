@@ -25,11 +25,11 @@
     </queries>
 
     <application
-        android:name=".DryftApplication"
+        android:name=".DuskApplication"
         android:allowBackup="true"
         android:label="@string/app_name"
         android:supportsRtl="true"
-        android:theme="@style/Theme.Dryft">
+        android:theme="@style/Theme.Dusk">
 
         <!-- Lets Macrobenchmark profile the non-debuggable benchmark/release build (API 29+). -->
         <profileable android:shell="true" tools:targetApi="q" />
@@ -44,7 +44,7 @@
         </activity>
 
         <receiver
-            android:name="com.dryft.core.data.work.BootReceiver"
+            android:name="com.dusk.core.data.work.BootReceiver"
             android:enabled="true"
             android:exported="true">
             <intent-filter>

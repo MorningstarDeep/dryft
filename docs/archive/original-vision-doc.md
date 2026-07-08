@@ -1,4 +1,4 @@
-# DRYFT
+# DUSK
 ## Product Document — Version 1.0
 ### June 2026
 *Confidential & Proprietary*
@@ -11,9 +11,9 @@
 
 # 1. Vision
 
-Dryft is a personal finance app for your time.
+Dusk is a personal finance app for your time.
 
-Every day you receive 86,400 Rifts — one for every second in a day. Dryft tracks exactly where those Rifts go across every app on your phone, and presents your life back to you as bank statements, merchant transactions, and financial summaries.
+Every day you receive 86,400 Rifts — one for every second in a day. Dusk tracks exactly where those Rifts go across every app on your phone, and presents your life back to you as bank statements, merchant transactions, and financial summaries.
 
 The goal is not to make users productive. The goal is to make time spending visible, emotional, and intentional — through a mental model people already understand deeply: money.
 
@@ -23,14 +23,14 @@ The goal is not to make users productive. The goal is to make time spending visi
 
 - People understand money better than time
 - Everyone tracks where their money goes. Almost nobody knows where their life goes.
-- Dryft applies banking concepts to time — not as a gimmick, but as a genuine reframe
+- Dusk applies banking concepts to time — not as a gimmick, but as a genuine reframe
 - The goal is not guilt. The goal is awareness.
 - Every statistic must answer: So what?
 - Beautiful enough that users want to share it
 
 ## The One Sentence
 
-> Dryft is the banking app for your time — tracking every second you spend, compiled into statements and wraps you actually want to read.
+> Dusk is the banking app for your time — tracking every second you spend, compiled into statements and wraps you actually want to read.
 
 ---
 
@@ -71,7 +71,7 @@ Every Rift value in the app shows a human-readable time bracket alongside it. Th
 | Phase 3 | Chrome Extension |
 | Phase 4 | Windows & Mac desktop |
 
-All phases feed into one unified Dryft wallet. Cross-device data merges seamlessly from Phase 3 onwards.
+All phases feed into one unified Dusk wallet. Cross-device data merges seamlessly from Phase 3 onwards.
 
 ---
 
@@ -79,7 +79,7 @@ All phases feed into one unified Dryft wallet. Cross-device data merges seamless
 
 ## 4.1 Wallet (Home Screen)
 
-The home screen. The first thing a user sees every time they open Dryft. Designed exactly like a banking app home screen — not a dashboard, not a chart. Just a live balance and a transaction list.
+The home screen. The first thing a user sees every time they open Dusk. Designed exactly like a banking app home screen — not a dashboard, not a chart. Just a live balance and a transaction list.
 
 ```
 Today's Balance
@@ -149,7 +149,7 @@ Delivered every night at 11:00 PM. Reads in under 10 seconds. Designed exactly l
 
 ```
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-DRYFT — DAILY STATEMENT
+DUSK — DAILY STATEMENT
 June 26
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 Income              +86,400
@@ -187,7 +187,7 @@ Story format. Multiple swipeable cards. Feels like a narrative, not a report.
 | 4 | You opened WhatsApp 814 times. Instagram 412 times. That number is crazy. | The shocking stat people share |
 | 5 | Most expensive minute: Tuesday 11:43 PM. You opened Instagram for 3 minutes. Stayed 51. 😂 | The relatable moment |
 | 6 | Your average Instagram session starts as 4 minutes. Ends as 51. | The storytelling slide |
-| 7 | You spent less on Instagram than 73% of Dryft users this week. | Anonymous benchmark |
+| 7 | You spent less on Instagram than 73% of Dusk users this week. | Anonymous benchmark |
 | 8 | Your Portfolio Health this week: 68/100 | The score — context for next week |
 
 ---
@@ -215,7 +215,7 @@ You could recover 7 hours next month
 just by sleeping before midnight.
 ↓
 You spent less on social media than
-61% of Dryft users this month.
+61% of Dusk users this month.
 ```
 
 ---
@@ -267,7 +267,7 @@ Examples:
 
 ## 4.5 Profile
 
-Your financial identity on Dryft. Shows lifetime stats and earned identity.
+Your financial identity on Dusk. Shows lifetime stats and earned identity.
 
 - Lifetime Rifts Received
 - Lifetime Rifts Spent
@@ -315,7 +315,7 @@ Up = spent more than yesterday. Down = spent less. Once a week, one app gets fla
 
 # 6. Banking Language System
 
-The most important product decision. Every single word in Dryft — notifications, statements, onboarding, quests, widgets, cards — must pass through this vocabulary without exception. The moment a user reads "usage" instead of "expense," the spell breaks.
+The most important product decision. Every single word in Dusk — notifications, statements, onboarding, quests, widgets, cards — must pass through this vocabulary without exception. The moment a user reads "usage" instead of "expense," the spell breaks.
 
 | Never Say | Always Say | Why |
 |---|---|---|
@@ -360,9 +360,9 @@ User-controlled. Configured after the first daily statement — not during onboa
 
 # 8. Shareable Cards — The Viral Engine
 
-Every statement automatically generates Instagram Story-sized shareable cards. These are Dryft's primary growth engine. Free users get cards with a Dryft watermark. Pro users get clean cards.
+Every statement automatically generates Instagram Story-sized shareable cards. These are Dusk's primary growth engine. Free users get cards with a Dusk watermark. Pro users get clean cards.
 
-The watermark on free cards is passive marketing — every time a free user shares their wrap, Dryft's name travels with it.
+The watermark on free cards is passive marketing — every time a free user shares their wrap, Dusk's name travels with it.
 
 ## Card Types Generated Monthly
 
@@ -377,7 +377,7 @@ The watermark on free cards is passive marketing — every time a free user shar
 | Monthly Savings | THIS MONTH I SAVED 9 HOURS compared to May |
 | Spender Type | I AM A NIGHT TRADER — 60% of my spending is after 10 PM |
 | Challenge Card | NEXT MONTH'S BUDGET: Instagram — 30,000 Rifts. Can you do it? |
-| Community Rank | I spent less than 73% of Dryft users on Instagram this month |
+| Community Rank | I spent less than 73% of Dusk users on Instagram this month |
 | What You Could've Done | This month's Instagram time = 2 novels read. Or a flight to Dubai. |
 
 ---
@@ -489,11 +489,11 @@ After every weekly statement, one card reframes total time spent on the biggest 
 
 ## 9.7 Anonymous Community Benchmarking
 
-Users see where they stand among all Dryft users — but nobody knows it's them. No leaderboards. No friend comparisons. Only anonymous percentiles.
+Users see where they stand among all Dusk users — but nobody knows it's them. No leaderboards. No friend comparisons. Only anonymous percentiles.
 
-- You spent less time on Instagram than 73% of Dryft users this month.
+- You spent less time on Instagram than 73% of Dusk users this month.
 - Your unlock count is higher than 89% of users. Average: 94 unlocks/day.
-- Your Portfolio Health is in the top 34% of Dryft users.
+- Your Portfolio Health is in the top 34% of Dusk users.
 
 Free users see the percentage. Pro users see their full percentile rank.
 
@@ -501,7 +501,7 @@ Free users see the percentage. Pro users see their full percentile rank.
 
 # 10. Quest System
 
-Every Monday morning, Dryft generates 3 personalised quests based on last week's data. Users pick 1 to accept. Rejecting all 3 unlocks 3 new options — once per week. Users can also decline all quests entirely.
+Every Monday morning, Dusk generates 3 personalised quests based on last week's data. Users pick 1 to accept. Rejecting all 3 unlocks 3 new options — once per week. Users can also decline all quests entirely.
 
 Quests feel like missions, not reminders. The language is financial and purposeful.
 
@@ -564,7 +564,7 @@ Today is expensive. Tread carefully.
 
 # 11. Widget System
 
-Widgets are the most important retention surface in Dryft. They keep the app present on the home screen — between the apps users are spending on. Every time someone reaches for Instagram, they see the widget first.
+Widgets are the most important retention surface in Dusk. They keep the app present on the home screen — between the apps users are spending on. Every time someone reaches for Instagram, they see the widget first.
 
 ## Widget Types
 
@@ -590,7 +590,7 @@ Widgets are the most important retention surface in Dryft. They keep the app pre
 The most powerful touchpoint in the entire product. The moment a user reaches for their phone:
 
 ```
-DRYFT  |  43,280 Rifts  |  ████░░░░
+DUSK  |  43,280 Rifts  |  ████░░░░
 ```
 
 One line. Takes 0.3 seconds to read. Creates 0.3 seconds of awareness before they open whatever they were going to open. That's the whole product philosophy compressed into a widget.
@@ -727,7 +727,7 @@ See where your Rifts went today.
 
 ## Post-First-Statement Notification Setup
 
-After the user reads their first daily statement, Dryft prompts:
+After the user reads their first daily statement, Dusk prompts:
 
 ```
 Want to stay updated as your Rifts
@@ -856,7 +856,7 @@ The product is successful when users begin describing their time using financial
 > instead of
 > "I used Instagram too much."
 
-That shift in mental model is the core hypothesis. When users say "spent" instead of "used," Dryft has won.
+That shift in mental model is the core hypothesis. When users say "spent" instead of "used," Dusk has won.
 
 ## Secondary Success Metrics
 
@@ -868,7 +868,7 @@ That shift in mental model is the core hypothesis. When users say "spent" instea
 
 ---
 
-# 18. What Dryft Is Not
+# 18. What Dusk Is Not
 
 These guardrails are as important as the features.
 
@@ -881,5 +881,5 @@ These guardrails are as important as the features.
 
 ---
 
-*DRYFT — Product Document v1.0 — June 2026*
+*DUSK — Product Document v1.0 — June 2026*
 *Your time is drifting. Now you can see it.*

@@ -4,7 +4,7 @@ plugins {
 }
 
 android {
-    namespace = "com.dryft.baselineprofile"
+    namespace = "com.dusk.baselineprofile"
     compileSdk = 37
 
     compileOptions {

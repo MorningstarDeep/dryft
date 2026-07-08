@@ -7,11 +7,11 @@ plugins {
 }
 
 android {
-    namespace = "com.dryft"
+    namespace = "com.dusk"
     compileSdk = 37
 
     defaultConfig {
-        applicationId = "com.dryft"
+        applicationId = "com.dusk"
         minSdk = 26
         targetSdk = 37
         versionCode = 1
@@ -78,7 +78,7 @@ dependencies {
     implementation(libs.hilt.android)
     ksp(libs.hilt.compiler)
     implementation(libs.work.runtime)
-    implementation(libs.hilt.work) // HiltWorkerFactory used by DryftApplication
+    implementation(libs.hilt.work) // HiltWorkerFactory used by DuskApplication
     implementation(libs.errorprone.annotations) // Dagger's generated component references @CanIgnoreReturnValue
 
     baselineProfile(project(":baselineprofile")) // plugin merges the generated profile into the app
