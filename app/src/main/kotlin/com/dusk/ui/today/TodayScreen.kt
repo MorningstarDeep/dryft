@@ -672,6 +672,20 @@ private fun HeroStat(ink: Color, label: String, value: String, end: Boolean = fa
     }
 }
 
+/** A muted micro-badge for an app the user has since uninstalled — its usage still counts today. */
+@Composable
+private fun UninstalledTag(color: Color = DuskColors.TextFaint) {
+    Text(
+        "UNINSTALLED",
+        style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.2.sp),
+        color = color,
+        modifier = Modifier
+            .clip(RoundedCornerShape(4.dp))
+            .background(color.copy(alpha = 0.12f))
+            .padding(horizontal = 6.dp, vertical = 2.dp),
+    )
+}
+
 /** The least-used app — its own small card so it isn't hidden (founder note), with a wry line. */
 @Composable
 private fun LeastAppCard(h: Holding) {
@@ -686,6 +700,7 @@ private fun LeastAppCard(h: Holding) {
             Column(Modifier.weight(1f).padding(start = 12.dp)) {
                 Text("LEAST USED", style = MaterialTheme.typography.labelSmall, color = DuskColors.TextFaint)
                 Text(h.label, style = MaterialTheme.typography.titleMedium, color = DuskColors.TextHigh, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                if (!h.installed) { Spacer(Modifier.height(4.dp)); UninstalledTag() }
             }
             Text(humanBracket(h.seconds), style = MaterialTheme.typography.titleMedium, color = DuskColors.TextHigh)
         }
@@ -717,6 +732,7 @@ private fun TopAppCard(h: Holding, spentSeconds: Long) {
             Column(Modifier.weight(1f).padding(start = 14.dp)) {
                 Text("MOST TIME SPENT", style = MaterialTheme.typography.labelSmall, color = ink.copy(alpha = 0.6f))
                 Text(h.label, style = MaterialTheme.typography.titleLarge, color = ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                if (!h.installed) { Spacer(Modifier.height(4.dp)); UninstalledTag(ink.copy(alpha = 0.75f)) }
             }
             Text(humanBracket(h.seconds), style = MaterialTheme.typography.titleLarge, color = ink)
         }
@@ -758,6 +774,7 @@ private fun TopFiveCard(apps: List<Holding>) {
                 }
                 Column(Modifier.weight(1f)) {
                     Text(h.label, style = MaterialTheme.typography.bodyLarge, color = DuskColors.TextHigh, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    if (!h.installed) { Spacer(Modifier.height(3.dp)); UninstalledTag() }
                     Spacer(Modifier.height(5.dp))
                     Box(Modifier.fillMaxWidth().height(4.dp).clip(RoundedCornerShape(2.dp)).background(DuskColors.Hairline)) {
                         Box(Modifier.fillMaxWidth((h.seconds.toFloat() / max).coerceIn(0.04f, 1f)).fillMaxHeight().clip(RoundedCornerShape(2.dp)).background(brand))
@@ -2004,6 +2021,7 @@ private fun LedgerRow(h: Holding) {
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
+                if (!h.installed) { Spacer(Modifier.height(3.dp)); UninstalledTag() }
                 if (h.openMinutes.isNotEmpty()) {
                     Text(
                         "opened ${h.openMinutes.size}× ${if (open) "▴" else "▾"}",

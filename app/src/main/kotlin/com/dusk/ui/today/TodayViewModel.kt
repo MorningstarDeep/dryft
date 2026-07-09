@@ -49,6 +49,7 @@ data class Holding(
     val kind: BucketKind,
     val seconds: Long,
     val isTop: Boolean,
+    val installed: Boolean = true, // false when the app was uninstalled — usage still shown, badged
     val brandColorArgb: Int? = null, // dominant colour of the app icon, for the "top app" card
     val openMinutes: List<Int> = emptyList(), // when exactly it was opened (transactions dropdown)
 )
@@ -545,11 +546,13 @@ class TodayViewModel @Inject constructor(
         val ordered = allHoldings.filterNot { it.kind == BucketKind.APP && isSystemPkg(it.key) }
         val homeSeconds = allHoldings.filter { it.kind == BucketKind.APP && it.key in launcherPkgs }.sumOf { it.seconds }
         // Real merchants (launchable apps) vs "Miscellaneous" (share sheet, Play services, OEM tools…).
-        val (main, miscBuckets) = ordered.partition {
-            it.kind != BucketKind.APP || it.key == null || it.key in launchablePkgs
+        // An uninstalled-but-still-used app is kept as its own (badged) row, not buried in Miscellaneous.
+        val (main, miscBuckets) = ordered.partition { b ->
+            b.kind != BucketKind.APP || b.key == null || b.key in launchablePkgs ||
+                (b.key?.let { !resolver.resolve(it).installed } ?: false)
         }
         fun toHolding(b: DayBucket, isTop: Boolean): Holding {
-            val (label, icon) = resolveHolding(b)
+            val (label, icon, installed) = resolveHolding(b)
             return Holding(
                 key = b.key ?: b.kind.name.lowercase(),
                 label = label,
@@ -557,6 +560,7 @@ class TodayViewModel @Inject constructor(
                 kind = b.kind,
                 seconds = b.seconds,
                 isTop = isTop,
+                installed = installed,
                 brandColorArgb = if (b.kind == BucketKind.APP) dominantColorArgb(icon) else null,
                 openMinutes = ledger.merchants.firstOrNull { it.pkg == b.key }?.openMinutes ?: emptyList(),
             )
@@ -687,19 +691,19 @@ class TodayViewModel @Inject constructor(
         )
     }
 
-    private fun resolveHolding(b: DayBucket): Pair<String, ImageBitmap?> = when (b.kind) {
+    private fun resolveHolding(b: DayBucket): Triple<String, ImageBitmap?, Boolean> = when (b.kind) {
         BucketKind.APP -> {
             val pkg = b.key
             when {
-                pkg == null -> "App" to null
+                pkg == null -> Triple("App", null, true)
                 // Launcher / system UI aren't merchants (product-spec §3) — plain, honest names.
-                pkg in launcherPkgs -> "Home screen" to null
-                pkg == "com.android.systemui" || pkg.endsWith(".systemui") -> "System" to null
-                else -> resolver.resolve(pkg).let { it.label to it.icon }
+                pkg in launcherPkgs -> Triple("Home screen", null, true)
+                pkg == "com.android.systemui" || pkg.endsWith(".systemui") -> Triple("System", null, true)
+                else -> resolver.resolve(pkg).let { Triple(it.label, it.icon, it.installed) }
             }
         }
-        BucketKind.SLEEP -> "Sleep" to null
-        BucketKind.OFFLINE -> "Offline" to null
+        BucketKind.SLEEP -> Triple("Sleep", null, true)
+        BucketKind.OFFLINE -> Triple("Offline", null, true)
     }
 
     /** Epoch ms → local "7:12 am" style clock label. */

@@ -6,11 +6,16 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.core.graphics.drawable.toBitmap
 import java.util.concurrent.ConcurrentHashMap
 
-/** A resolved app: display label + a Compose-loadable icon (null when unavailable / uninstalled). */
+/**
+ * A resolved app: display label + a Compose-loadable icon (null when unavailable / uninstalled).
+ * [installed] is false when the package no longer resolves — the app was uninstalled, but its usage
+ * still counts toward today, so the UI keeps showing it and badges it as uninstalled.
+ */
 data class AppInfo(
     val packageName: String,
     val label: String,
     val icon: ImageBitmap?,
+    val installed: Boolean = true,
 )
 
 /** UI depends on this abstraction, not the PackageManager. */
@@ -45,5 +50,6 @@ fun loadAppInfoFromPackageManager(pm: PackageManager, packageName: String): AppI
         val icon = runCatching { pm.getApplicationIcon(ai).toBitmap(96, 96).asImageBitmap() }.getOrNull()
         AppInfo(packageName, label, icon)
     } catch (_: PackageManager.NameNotFoundException) {
-        AppInfo(packageName, fallbackLabel(packageName), null)
+        // Package is gone (uninstalled) — keep the usage, flag it so the UI can badge it.
+        AppInfo(packageName, fallbackLabel(packageName), null, installed = false)
     }
