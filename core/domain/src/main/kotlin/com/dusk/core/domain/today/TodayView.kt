@@ -10,7 +10,7 @@ import com.dusk.core.domain.model.DayLedger
  */
 
 /**
- * The human time bracket shown beside every Rift value (the dual-display law, product-spec §2):
+ * The human time bracket shown beside every raw seconds value (the dual-display law, product-spec §2):
  * `"1h 30m"` / `"45m"` / `"20s"`. Never makes the user do the math.
  */
 fun humanBracket(seconds: Long): String {

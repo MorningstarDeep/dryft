@@ -7,25 +7,25 @@ package com.dusk.ui.today
  */
 internal fun greetingPool(hour: Int): List<String> = when (hour) {
     in 5..7 -> listOf(
-        "A fresh 86,400 Rifts, straight from the vault",
+        "Twenty-four fresh hours, straight from the vault",
         "Dawn, and the account just refilled",
         "Up before the day can tax you",
         "Early bird, full balance",
-        "Sunrise on a wallet full of seconds",
-        "The day's Rifts have just landed",
+        "Sunrise on a wallet full of hours",
+        "The day's hours have just landed",
     )
     in 8..11 -> listOf(
         "Morning, let's see where this goes",
-        "A whole day of Rifts, still unspent",
+        "A whole day of hours, still unspent",
         "The day's wide open and so is your feed",
         "Coffee first, transactions later",
         "Morning, the ledger's still empty",
-        "86,400 Rifts and quietly counting down",
+        "A full day's balance, quietly counting down",
     )
     in 12..16 -> listOf(
         "Afternoon, and the budget's under review",
         "Midday, and the morning's already gone",
-        "Half the day, half the Rifts, allegedly",
+        "Half the day, half the balance, allegedly",
         "The afternoon scroll is approaching",
         "Post-lunch, the phone starts calling",
         "The ledger's warming up nicely",
@@ -33,14 +33,14 @@ internal fun greetingPool(hour: Int): List<String> = when (hour) {
     in 17..20 -> listOf(
         "Evening, the statement's taking shape",
         "Winding down, or just getting started",
-        "Golden hour, and the Rifts are half gone",
+        "Golden hour, and the balance is half gone",
         "The day's nearly balanced",
         "Dinner and a doomscroll, then",
         "The ledger's about to close",
     )
     in 21..23 -> listOf(
         "Late, and the statement drops soon",
-        "Burning the midnight Rifts, are we",
+        "Burning the midnight hours, are we",
         "Night owl, duly noted",
         "The day's almost fully spent",
         "One more scroll before the statement",
@@ -51,24 +51,24 @@ internal fun greetingPool(hour: Int): List<String> = when (hour) {
         "3am has entered the chat",
         "Still up, bold move",
         "Sleep is also a holding, you know",
-        "The Rifts won't judge, much",
+        "The ledger won't judge, much",
         "Who needs sleep with a phone this good",
     )
 }
 
 private fun namedPool(hour: Int, n: String): List<String> = when (hour) {
-    in 5..7 -> listOf("Morning, $n, a fresh 86,400 awaits", "Up early, $n", "Rise and shine, $n", "Dawn already, $n", "Good morning, $n")
+    in 5..7 -> listOf("Morning, $n, a fresh day awaits", "Up early, $n", "Rise and shine, $n", "Dawn already, $n", "Good morning, $n")
     in 8..11 -> listOf("Good morning, $n", "Morning, $n, spend it well", "$n, the day's wide open", "Coffee first, $n", "Morning, $n, let's see where this goes")
     in 12..16 -> listOf("Good afternoon, $n", "$n, how's the budget holding", "Midday check-in, $n", "Half the day gone, $n", "Afternoon, $n")
     in 17..20 -> listOf("Good evening, $n", "Evening, $n, the ledger's filling in", "$n, winding down?", "Golden hour, $n", "Evening, $n")
     in 21..23 -> listOf("Evening, $n, the statement's near", "Still going, $n?", "Late one, $n", "$n, the day's nearly spent", "Night owl, $n")
-    else -> listOf("Still up, $n?", "It's late, $n", "$n, 3am already?", "Sleep's a holding too, $n", "Burning the midnight Rifts, $n?")
+    else -> listOf("Still up, $n?", "It's late, $n", "$n, 3am already?", "Sleep's a holding too, $n", "Burning the midnight hours, $n?")
 }
 
 /** Witty, non-time greetings — so it isn't *only* "good morning" (founder: like Claude's new-chat page). */
 private fun generalPool(): List<String> = listOf(
     "back for the numbers, are we",
-    "another day, another 86,400",
+    "another day, another twenty-four hours",
     "your time, itemized",
     "let's see the damage",
     "the ledger never lies",
@@ -83,7 +83,7 @@ private fun namedGeneralPool(n: String): List<String> = listOf(
     "back again, $n",
     "the numbers missed you, $n",
     "let's see the damage, $n",
-    "another 86,400, $n, spend it wisely",
+    "another day, $n, spend it wisely",
     "$n, your day in receipts",
     "the books are open, $n",
     "welcome back, $n",
@@ -104,7 +104,7 @@ internal fun nightGreeting(name: String): String {
         "11 o'clock, $n, the accountant's done",
         "Today's signed and filed, $n",
     )
-    return pool.random()
+    return pool.pickOfDay()
 }
 
 /** The reveal hour, casual ("11", "10", "12") — for in-line mentions. */
@@ -129,7 +129,7 @@ internal fun teaserLine(isFirstDay: Boolean, minuteOfDay: Int, sealMinute: Int):
             "Your statement's being prepared. The ink's wet.",
             "Chapters, patterns, the verdict — all of it, at $at.",
             "The accountant's still at the desk. Come back at $at.",
-        ).random()
+        ).pickOfDay()
     }
 }
 

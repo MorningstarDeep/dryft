@@ -66,7 +66,7 @@ fun DuskApp() {
             SharedTransitionLayout {
                 val backStackEntry by nav.currentBackStackEntryAsState()
                 val route = backStackEntry?.destination?.route
-                val showBar = route in Route.topLevel
+                val showBar = route in Route.topLevel && !prefs.immersive
 
                 Box(Modifier.fillMaxSize()) {
                     // Solid app background — the circadian glow now lives only on Today's hero card

@@ -39,6 +39,9 @@ class ShellPrefs {
     var reduceTransparency by mutableStateOf(false)
     var staticAccent by mutableStateOf(false)
 
+    /** A full-screen moment (the statement story) is up → the shell hides the bottom nav. */
+    var immersive by mutableStateOf(false)
+
     /** Dev-only: preview tonight's seal ritual + night statement without consuming the real 11 PM seal. */
     var previewSeal by mutableStateOf(false)
 }

@@ -113,6 +113,7 @@ fun TodayScreen(
     sealedToday: Boolean = false,
     storyPlaying: Boolean = false,
     onStoryDone: () -> Unit = {},
+    onImmersive: (Boolean) -> Unit = {},
     onOpenProfile: () -> Unit,
     onGrant: () -> Unit,
 ) {
@@ -123,6 +124,7 @@ fun TodayScreen(
 
     // The seal ritual — the doorway between the day register and the statement (plays once per day).
     if (mode == TodayMode.SEALING && content.loaded) {
+        LaunchedEffect(Unit) { onImmersive(true) } // the ritual is full-screen too — hide the nav
         SealingRitual(spentSeconds = content.spentSeconds, onDone = onSealDone)
         return
     }
@@ -162,7 +164,14 @@ fun TodayScreen(
 
     // The first view after the seal plays as the full-screen STORY; the top-of-scroll button replays it.
     var replaying by rememberSaveable { mutableStateOf(false) }
-    if (night && content.loaded && (storyPlaying || replaying)) {
+    // Gate on storyPlaying directly, NOT on `night`: the mode flips a frame late (it waits on the
+    // async-persisted seal), so requiring `night` here flashed the day view before the story. Replay
+    // still needs the night statement to exist.
+    val showStory = content.loaded && (storyPlaying || (night && replaying))
+    // A full-screen story → ask the shell to hide the bottom nav (it overlays every top-level route).
+    LaunchedEffect(showStory) { onImmersive(showStory) }
+    androidx.compose.runtime.DisposableEffect(Unit) { onDispose { onImmersive(false) } }
+    if (showStory) {
         StatementStory(content, topApp, onFinish = { replaying = false; onStoryDone() })
         return
     }
@@ -256,7 +265,7 @@ fun TodayScreen(
                 Spacer(Modifier.height(24.dp))
                 ActPlate(
                     title = "THE DAY,\nIN ORDER",
-                    kicker = remember { listOf("it started before coffee.", "from the first open to the last.", "the chronicle, hour by hour.").random() },
+                    kicker = remember { listOf("it started before coffee.", "from the first open to the last.", "the chronicle, hour by hour.").pickOfDay() },
                     color = Color(CircadianAccent.accentAt((content.rhythm.firstMinute ?: 420)).toInt()),
                     ghost = content.rhythm.firstClock?.substringBefore(" ") ?: "24h",
                     listState = listState,
@@ -355,7 +364,7 @@ fun TodayScreen(
                 Spacer(Modifier.height(24.dp))
                 ActPlate(
                     title = "HOW IT\nWAS SPENT",
-                    kicker = remember { listOf("the patterns behind the hours.", "the accountant steps back.", "habits, itemized.").random() },
+                    kicker = remember { listOf("the patterns behind the hours.", "the accountant steps back.", "habits, itemized.").pickOfDay() },
                     color = Color(CircadianAccent.accentAt((content.rhythm.busiestHour ?: 20) * 60).toInt()),
                     ghost = content.sessions.sessions.toString(),
                     listState = listState,
@@ -456,7 +465,7 @@ fun TodayScreen(
                 Spacer(Modifier.height(24.dp))
                 ActPlate(
                     title = "THE\nSTATEMENT",
-                    kicker = remember { listOf("where it all went, signed.", "the closing pages.", "read, then rest.").random() },
+                    kicker = remember { listOf("where it all went, signed.", "the closing pages.", "read, then rest.").pickOfDay() },
                     color = accent, // the live night accent — the statement act in Dusk's own colour
                     ghost = humanBracket(content.spentSeconds),
                     listState = listState,
@@ -1027,7 +1036,7 @@ private fun FirstOpenCard(app: String, icon: ImageBitmap?, clock: String, minute
             "carried straight over from yesterday — $app was still open at midnight",
             "the day started where yesterday ended: $app, mid-scroll at 12:00 am",
             "no first open today — $app never closed from last night",
-        ).random()
+        ).pickOfDay()
         else firstOpenCaption(app, clock)
     }
     val clockTint = minuteOfDay?.let { Color(CircadianAccent.accentAt(it).toInt()) } ?: DuskColors.TextHigh
@@ -1271,7 +1280,7 @@ private fun rememberStoryReel(content: TodayContent, topApp: Holding?): List<Sto
     val accent = LocalCircadianAccent.current
     val name = content.userName.trim()
     val date = remember { LocalDate.now().format(DateTimeFormatter.ofPattern("EEEE, d MMMM")) }
-    return remember(content.dayStartMs, content.spentSeconds, accent) {
+    return remember(content.dayStartMs, content.spentSeconds) {
         val ink = Color(0xFF0C0D12)
         val cover = Color(0xFF0E0E16)
         fun vivid(c: Color) = if (c.luminance() < 0.30f) lerp(c, Color.White, 0.34f) else c
@@ -2094,7 +2103,7 @@ private fun PermissionPrompt(onGrant: () -> Unit) {
         Text("Your day is already spending.", style = MaterialTheme.typography.headlineMedium, color = DuskColors.TextHigh, textAlign = TextAlign.Center)
         Spacer(Modifier.height(14.dp))
         Text(
-            "Dusk reads Android's Usage Access to show where your Rifts go. It stays on your phone; nothing leaves it.",
+            "Dusk reads Android's Usage Access to show where your time goes. It stays on your phone; nothing leaves it.",
             style = MaterialTheme.typography.bodyLarge, color = DuskColors.TextMedium, textAlign = TextAlign.Center,
         )
         Spacer(Modifier.height(28.dp))

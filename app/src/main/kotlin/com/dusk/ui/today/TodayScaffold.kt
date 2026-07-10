@@ -90,6 +90,7 @@ fun TodayScaffold(
         sealedToday = sealedToday,
         storyPlaying = storyPlaying,
         onStoryDone = vm::storyDone,
+        onImmersive = { prefs.immersive = it },
         onOpenProfile = onOpenProfile,
         onGrant = { ctx.startActivity(UsageAccess.settingsIntent()) },
     )

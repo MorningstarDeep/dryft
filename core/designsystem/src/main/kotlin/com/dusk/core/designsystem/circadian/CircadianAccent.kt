@@ -5,7 +5,7 @@ import kotlin.math.roundToInt
 
 /**
  * The circadian accent engine (design-spec §8) — PURE Kotlin, ARGB [Long] (0xAARRGGBB), no Android,
- * JVM-testable. The Rift accent + value-glow are ONE engine: a sun-following cycle that drifts through
+ * JVM-testable. The circadian accent + value-glow are ONE engine: a sun-following cycle that drifts through
  * rich colors across the day and loops. Indigo/twilight is the brand anchor (minute 0). Every phase —
  * and every interpolated minute between them — holds text/UI contrast >= 4.5:1 on the dark base
  * (the accessibility guarantee, enforced by CircadianAccentTest).
